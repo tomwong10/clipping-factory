@@ -210,10 +210,10 @@ def _filter(ass_name: str, crops: dict | None, src_w: int, src_h: int, events: l
             f"[a]crop={cw}:{ch}:{cx}:{cy},scale=1080:{crops['top_h']}:flags=lanczos,hqdn3d=1.5:1.5:3:3,unsharp=7:7:0.9:5:5:0.0[top];"
             f"[b]crop={gw}:{gh}:{gx}:{gy},scale=1080:{crops['bottom_h']}:flags=lanczos[bot];"
             f"[top][bot]vstack=inputs=2,"
-            f"{sharpen},{subs}[v]"
+            f"{sharpen},{subs},setsar=1[v]"
         )
     # Full-height centre crop: fills the whole 9:16 frame.
-    return f"[0:v]{cut}scale=-2:1920:flags=lanczos,crop=1080:1920,{sharpen},{subs}[v]"
+    return f"[0:v]{cut}scale=-2:1920:flags=lanczos,crop=1080:1920,{sharpen},{subs},setsar=1[v]"
 
 
 def _audio(events: list, keep: list) -> tuple[list, str]:
@@ -250,7 +250,7 @@ def make_clip(src: Path, start: float, end: float, ass_path: Path, out: Path,
             "-filter_complex", _filter(ass_path.name, crops, *src_size, flash_events, keep) + sfx_filter,
             "-map", "[v]", "-map", "[aout]",
             "-c:v", "libx264", "-preset", "fast", "-profile:v", "high", "-crf", str(crf),
-            "-maxrate", maxrate, "-bufsize", "12M", "-pix_fmt", "yuv420p", "-r", "30",
+            "-maxrate", maxrate, "-bufsize", "12M", "-pix_fmt", "yuv420p", "-r", "30", "-aspect", "9:16",
             "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart",
             str(out.resolve()),
         ]
