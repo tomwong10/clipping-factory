@@ -7,7 +7,6 @@ from .config import FONTS, ROOT
 from .log import log
 
 FONT = "Anton"  # downloaded by install.sh; falls back to a default font if missing
-YELLOW = "&H0000F0FF"  # ASS colours are &HAABBGGRR
 WHITE = "&H00FFFFFF"
 BLACK = "&H00000000"
 
@@ -20,7 +19,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Cap,{FONT},150,{WHITE},{WHITE},{BLACK},&H90000000,-1,0,0,0,100,100,2,0,1,11,6,5,50,50,0,1
+Style: Cap,{FONT},200,{WHITE},{WHITE},{BLACK},&H90000000,-1,0,0,0,100,100,2,0,1,14,7,5,30,30,0,1
 Style: Hook,{FONT},74,{BLACK},{BLACK},{WHITE},{WHITE},-1,0,0,0,100,100,1,0,3,18,0,5,90,90,0,1
 Style: Tag,{FONT},86,&H00FFFFFF,&H00FFFFFF,{BLACK},&H80000000,-1,0,0,0,100,100,2,0,1,7,4,5,50,50,0,1
 Style: Small,{FONT},46,{WHITE},{WHITE},{BLACK},&H99000000,-1,0,0,0,100,100,1,0,1,5,2,5,40,40,0,1
@@ -58,7 +57,7 @@ def _chunks(words: list) -> list:
 
 
 TAG_TEXT = {"laugh": "*LAUGHING*", "shock": "*SHOCKED*", "money": "*KA-CHING*", "bad": "*NOOO*"}
-TAG_COLOUR = {"laugh": WHITE, "shock": WHITE, "money": "&H0000FF66", "bad": "&H003333FF", "good": "&H0000FF66"}
+TAG_COLOUR = {}  # all tags stay white
 
 SFX = {
     # Generated with ffmpeg so there are no copyright issues.
@@ -112,9 +111,10 @@ def build_ass(words: list, start: float, end: float, path: Path, credit: str = "
         if t1 <= t0:
             continue
         text = " ".join(_clean(w["word"]) for w in group)
+        size = f"\\fs{int(min(200, 1000 / (len(text) * 0.46)))}" if len(text) > 10 else ""
         lines.append(
             f"Dialogue: 0,{_t(t0)},{_t(t1)},Cap,,0,0,0,,"
-            f"{{\\an5\\pos(540,{cap_y})\\fscx82\\fscy82\\t(0,70,\\fscx104\\fscy104)\\t(70,120,\\fscx100\\fscy100)}}{text}\n"
+            f"{{\\an5\\pos(540,{cap_y}){size}\\fscx82\\fscy82\\t(0,70,\\fscx104\\fscy104)\\t(70,120,\\fscx100\\fscy100)}}{text}\n"
         )
     tag_y = cap_y + 150                 # under the captions, so it never covers his face
     for e in events or []:
@@ -158,7 +158,7 @@ def _filter(ass_name: str, crops: dict | None, src_w: int, src_h: int, events: l
             "[0:v]split=2[a][b];"
             f"[a]crop={cw}:{ch}:{cx}:{cy},scale=1080:{crops['top_h']}:flags=lanczos,hqdn3d=1.5:1.5:3:3,unsharp=7:7:0.9:5:5:0.0[top];"
             f"[b]crop={gw}:{gh}:{gx}:{gy},scale=1080:{crops['bottom_h']}:flags=lanczos[bot];"
-            f"[top][bot]vstack=inputs=2,drawbox=x=0:y={crops['top_h'] - 3}:w=1080:h=6:color=black@0.9:t=fill,"
+            f"[top][bot]vstack=inputs=2,"
             f"{sharpen},{subs}[v]"
         )
     # Full-height centre crop: fills the whole 9:16 frame.

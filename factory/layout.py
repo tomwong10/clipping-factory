@@ -112,7 +112,7 @@ def split_crops(face: tuple, src_w: int, src_h: int, top_h: int = 960, bottom_h:
     }
 
 
-def region_crops(region: list, src_w: int, src_h: int, top_h: int = 800) -> dict:
+def region_crops(region: list, src_w: int, src_h: int, top_h: int = 770) -> dict:
     """Split-screen crops when the facecam overlay position is known ([x, y, w, h] fractions)."""
     rx, ry, rw, rh = region[0] * src_w, region[1] * src_h, region[2] * src_w, region[3] * src_h
     aspect = 1080 / top_h
@@ -126,10 +126,7 @@ def region_crops(region: list, src_w: int, src_h: int, top_h: int = 800) -> dict
     game_h = src_h
     game_w = min(src_w, game_h * 1080 / bottom_h)
     gx = (src_w - game_w) / 2
-    if rx + rw / 2 < src_w / 2:     # facecam on the left: shift gameplay right so the overlay isn't repeated
-        gx = min(src_w - game_w, max(gx, rx + rw))
-    else:
-        gx = max(0, min(gx, rx - game_w))
+    # gameplay stays dead centre so his point of view is in the middle
     return {
         "cam": (_even(cw), _even(ch), _even(cx), _even(cy)),
         "game": (_even(game_w), _even(game_h), _even(gx), 0),
