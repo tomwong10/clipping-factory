@@ -39,6 +39,11 @@ Plain gameplay with no reaction does badly. Rules:
   explains it. Never pick a moment that only makes sense if you watched the previous hour.
 - Skip ads, sponsor reads, dead air, and anything that breaks TikTok rules (slurs, sexual content, gambling promotion).
 - Clips must not overlap.
+- PART 1 / PART 2: if one story is great but too long for one clip (it keeps escalating past {max_s} seconds),
+  you may split it into two clips with the same "series" (a short id like "a") and "part": 1 and 2.
+  Each part must work on its own with its own payoff; Part 1 ends on a cliffhanger. Part 2's hook starts
+  with "PART 2:" and recaps the setup. Titles end with "(Part 1)" / "(Part 2)". At most one series per
+  transcript, and only when the story is strong. Everything else: leave out "series" and "part".
 
 For each clip write:
 - hook: on-screen text for the first 3 seconds, 4 to 9 words. It must give a viewer with zero context
@@ -61,11 +66,13 @@ For each clip write:
   1-2 emoji from 😭 😂 💀 🥀 💔. Max 60 characters, never misleading. Examples of the style:
   "Kai Cenat Calls His Friend's Mom After He Misbehaves 😭", "Lacy Got Roasted By His Own Cameraman 💀",
   "Jason Went 0-3 And Lost It 😭💔". Name anyone famous who is in the moment.
-- caption: 1 short line that makes people watch to the end, emoji allowed
+- caption: 1 short line that makes people watch to the end, then a short question that makes people
+  comment (an opinion they will argue about), e.g. "Was Kai wrong for this? 😭" or "Who's funnier, Lacy or Jason?"
 - hashtags: 3 to 5 relevant hashtags: the streamer, anyone famous in it, the game or event, and #streamer
 
 Reply with ONLY a JSON array and nothing else:
 [{{"start": 123.4, "end": 160.2, "score": 9, "hook": "...", "speech": [[123.4, 131.0], [133.2, 160.2]], "events": [], "title": "...", "caption": "...", "hashtags": ["#..."]}}]
+(with "series" and "part" added only for a Part 1 / Part 2 pair)
 Score is 1-10 for how viral it will be."""
 
 HYPE = re.compile(

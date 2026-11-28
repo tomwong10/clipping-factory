@@ -102,6 +102,7 @@ def cmd_process(args) -> None:
 def cmd_watch(_args) -> None:
     from .pipeline import cleanup_ready, process_file
     from .catchup import next_job
+    from .compile import due as compile_due, make_compilations
     from .recorder import LIVE, watch_channel
     settings = config.load()
     channels = [c for c in settings.channels if c.enabled and c.url]
@@ -149,12 +150,23 @@ def cmd_watch(_args) -> None:
                         process_file(job, c, settings)
                         last_catchup = 0.0  # look for more straight away
                         break
+            if jobs.empty() and compile_due():
+                try:
+                    make_compilations(settings)
+                except Exception:
+                    log.exception("Weekly compilations failed")
             if time.time() - last_cleanup > 3600:
                 cleanup_ready(settings.keep_ready_days, settings.publish_dir)
                 last_cleanup = time.time()
     except KeyboardInterrupt:
         log.info("Stopping")
         stop.set()
+
+
+def cmd_compile(_args) -> None:
+    from .compile import make_compilations
+    made = make_compilations(config.load(), force=True)
+    print(f"Made {len(made)} compilations")
 
 
 def cmd_qa(args) -> None:
@@ -183,6 +195,7 @@ def main() -> None:
     pr.add_argument("--channel", required=True)
     pr.set_defaults(fn=cmd_process)
     sub.add_parser("watch").set_defaults(fn=cmd_watch)
+    sub.add_parser("compile").set_defaults(fn=cmd_compile)
     q = sub.add_parser("qa")
     q.add_argument("files", nargs="+")
     q.add_argument("--channel", default="kaicenat")

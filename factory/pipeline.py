@@ -146,12 +146,20 @@ def process_chunk(video: Path, channel, settings: Settings) -> list:
         caption = _caption(m, channel, settings.disclosure)
         (READY / f"{name}.txt").write_text(caption + "\n")
         log.info("[%s] Clip ready: %s (%.0fs)", channel.name, out.name, length)
+        score = (verdict or {}).get("score", 0)
+        breaking = bool(score >= 9 and not m.get("series"))
         if settings.send_to_telegram:
+            if breaking:
+                telegram.send_message(f"🚨 BREAKING: this {channel.name} clip scored {score}/10. "
+                                      "Post it NOW on TikTok, YouTube and Insta while it's fresh. "
+                                      "It won't be in tonight's plan.")
             telegram.send_video(out, caption)
         publish.publish(out, settings.publish_dir, {
             "channel": channel.name, "title": m.get("title") or "", "caption": caption,
             "hashtags": m.get("hashtags") or [], "hook": m.get("hook") or "", "seconds": round(length),
-            "score": (verdict or {}).get("score", 0), "pick_score": m.get("score", 0),
+            "score": score, "pick_score": m.get("score", 0), "breaking": breaking,
+            "series": f"{channel.name}_{stamp}_{m['series']}" if m.get("series") else "",
+            "part": int(m.get("part") or 0) if m.get("series") else 0,
         })
         made.append(out)
     shutil.rmtree(work, ignore_errors=True)

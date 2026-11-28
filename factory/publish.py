@@ -31,7 +31,7 @@ def publish(clip: Path, folder: str, info: dict) -> None:
 def cleanup(folder: str, days: int) -> None:
     if not folder or not Path(folder).exists():
         return
-    cutoff = time.time() - days * 86400
+    cutoff = time.time() - max(days, 8) * 86400  # keep a week for compilations
     for f in Path(folder).glob("*.mp4"):
         if f.stat().st_mtime < cutoff:
             f.unlink(missing_ok=True)
