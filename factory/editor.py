@@ -298,7 +298,8 @@ def make_clip(src: Path, start: float, end: float, ass_path: Path, out: Path,
     def run(crf: int, maxrate: str) -> bool:
         cmd = [
             "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-            "-ss", f"{start:.2f}", "-i", str(src.resolve()), *sfx_inputs, "-t", f"{end - start:.2f}",
+            "-ss", f"{start:.2f}", "-t", f"{end - start + 0.5:.2f}", "-i", str(src.resolve()), *sfx_inputs,
+            "-t", f"{end - start:.2f}",
             "-filter_complex", _filter(ass_path.name, crops, *src_size, flash_events, keep) + sfx_filter,
             "-map", "[v]", "-map", "[aout]",
             "-c:v", "libx264", "-preset", "fast", "-profile:v", "high", "-crf", str(crf),
