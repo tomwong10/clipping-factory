@@ -195,6 +195,20 @@ def face_center_x(path: Path, times: list, src_w: int) -> float | None:
     return xs[len(xs) // 2]
 
 
+YUNET = Path(__file__).resolve().parent.parent / "assets" / "models" / "face_yunet.onnx"
+
+
+def _yunet():
+    """Modern face detector (much better than Haar on IRL angles and lighting), if its model is installed."""
+    try:
+        import cv2
+        if YUNET.exists() and hasattr(cv2, "FaceDetectorYN"):
+            return cv2.FaceDetectorYN.create(str(YUNET), "", (640, 360), 0.6, 0.3, 50)
+    except Exception:
+        pass
+    return None
+
+
 def face_track(path: Path, start: float, end: float, step: float = 0.5) -> list:
     """Follows the main face through a clip (moving IRL cameras): [(seconds from clip start, centre 0-1)].
     Sticks to the face nearest the last one, so a friend walking into shot doesn't steal the crop."""
@@ -204,6 +218,7 @@ def face_track(path: Path, start: float, end: float, step: float = 0.5) -> list:
         side = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_profileface.xml")
     except Exception:
         return []
+    yunet = _yunet()
     raw = []
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-ss", f"{start:.2f}", "-t", f"{end - start:.2f}",
@@ -213,12 +228,20 @@ def face_track(path: Path, start: float, end: float, step: float = 0.5) -> list:
             frame = cv2.imread(str(img))
             if frame is None:
                 continue
-            gray = cv2.equalizeHist(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY))
             found = []
-            for c, im, flip in ((front, gray, False), (side, gray, False), (side, cv2.flip(gray, 1), True)):
-                for (x, y, w, h) in c.detectMultiScale(im, 1.1, 5, minSize=(36, 36)):
-                    cx = (x + w / 2) / 640
-                    found.append((1 - cx if flip else cx, w * h))
+            if yunet is not None:
+                h0, w0 = frame.shape[:2]
+                yunet.setInputSize((w0, h0))
+                _, faces = yunet.detect(frame)
+                for f in faces if faces is not None else []:
+                    x, y, w, h = f[:4]
+                    found.append(((x + w / 2) / w0, w * h))
+            else:
+                gray = cv2.equalizeHist(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY))
+                for c, im, flip in ((front, gray, False), (side, gray, False), (side, cv2.flip(gray, 1), True)):
+                    for (x, y, w, h) in c.detectMultiScale(im, 1.1, 5, minSize=(36, 36)):
+                        cx = (x + w / 2) / 640
+                        found.append((1 - cx if flip else cx, w * h))
             raw.append((i * step, found))
     if not any(f for _, f in raw):
         return []

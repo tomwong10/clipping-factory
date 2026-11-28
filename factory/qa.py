@@ -31,6 +31,10 @@ Judge it like a strict clip-page editor. Fail it if ANY of these is true:
 - context: a viewer with no context could not tell what is happening, even with the hook
 - boring: nothing happens (menus, loading, maps, driving with no talking)
 
+IRL / handheld camera clips: a frame or two of motion blur or a quick camera pan is normal for live
+footage and is NOT a layout failure. Judge layout by whether the main person is in frame and roughly
+centred in most frames.
+
 Reply with ONLY one JSON object:
 {{"pass": true or false, "score": 1-10 (how good and viral it looks), "problem": "none" | "layout" | "captions" | "context" | "boring", "reason": "one short sentence"}}"""
 

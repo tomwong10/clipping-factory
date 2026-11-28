@@ -163,6 +163,13 @@ def cmd_watch(_args) -> None:
         stop.set()
 
 
+def cmd_track(args) -> None:
+    from .layout import _yunet, face_track
+    print("detector:", "YuNet" if _yunet() is not None else "Haar")
+    for t, x in face_track(Path(args.file), args.start, args.end):
+        print(f"{t:5.1f}s  {'#' * int(x * 40):<40}| {x:.2f}")
+
+
 def cmd_compile(_args) -> None:
     from .compile import make_compilations
     made = make_compilations(config.load(), force=True)
@@ -196,6 +203,11 @@ def main() -> None:
     pr.set_defaults(fn=cmd_process)
     sub.add_parser("watch").set_defaults(fn=cmd_watch)
     sub.add_parser("compile").set_defaults(fn=cmd_compile)
+    tr = sub.add_parser("track")
+    tr.add_argument("file")
+    tr.add_argument("start", type=float)
+    tr.add_argument("end", type=float)
+    tr.set_defaults(fn=cmd_track)
     q = sub.add_parser("qa")
     q.add_argument("files", nargs="+")
     q.add_argument("--channel", default="kaicenat")

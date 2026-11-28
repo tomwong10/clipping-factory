@@ -18,6 +18,9 @@ echo "==> Installing Python packages (streamlink, yt-dlp, faster-whisper)..."
 python3 -m venv .venv
 .venv/bin/pip install --upgrade pip
 .venv/bin/pip install -r requirements.txt
+mkdir -p assets/models
+[ -s assets/models/face_yunet.onnx ] || curl -fsSL -o assets/models/face_yunet.onnx \
+  https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx
 
 echo "==> Downloading caption font..."
 mkdir -p assets/fonts
