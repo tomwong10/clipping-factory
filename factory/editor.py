@@ -207,7 +207,7 @@ def _filter(ass_name: str, crops: dict | None, src_w: int, src_h: int, events: l
         gw, gh, gx, gy = crops["game"]
         return (
             f"[0:v]{cut}split=2[a][b];"
-            f"[a]crop={cw}:{ch}:{cx}:{cy},scale=1080:{crops['top_h']}:flags=lanczos,hqdn3d=1.5:1.5:3:3,unsharp=7:7:0.9:5:5:0.0[top];"
+            f"[a]crop={cw}:{ch}:{cx}:{cy},scale=1080:{crops['top_h']}:flags=lanczos,unsharp=5:5:0.9:5:5:0.0[top];"
             f"[b]crop={gw}:{gh}:{gx}:{gy},scale=1080:{crops['bottom_h']}:flags=lanczos[bot];"
             f"[top][bot]vstack=inputs=2,"
             f"{sharpen},{subs},setsar=1[v]"
