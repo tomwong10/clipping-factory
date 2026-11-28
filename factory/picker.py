@@ -25,13 +25,17 @@ hot-take lines, chaos, wholesome moments. Rules:
   reacting, never silence, menus or loading screens).
 - End 1 second after the peak reaction or punchline. Never include maps, menus, loading screens,
   driving around or anything where nothing happens. No tail.
-- The clip must make sense without context.
+- The clip must make sense to someone who has never watched the stream. If the moment needs
+  backstory, either start a little earlier so the viewer hears the setup, or make sure the hook
+  explains it. Never pick a moment that only makes sense if you watched the previous hour.
 - Skip ads, sponsor reads, dead air, and anything that breaks TikTok rules (slurs, sexual content, gambling promotion).
 - Clips must not overlap.
 
 For each clip write:
-- hook: on-screen text for the first 3 seconds, 3 to 6 words, makes people stay to see what happens
-  (e.g. "KAI DIDN'T SEE THIS COMING"), no emoji
+- hook: on-screen text for the first 3 seconds, 4 to 9 words. It must give a viewer with zero context
+  the setup they need (what is happening and why it matters), while making them want to keep watching.
+  Good: "KAI THOUGHT THE COPS WOULDN'T NOTICE HIS CAR", "KAI LOST ALL HIS MONEY IN ONE HEIST".
+  Bad: "IT'S OVER" or "WAIT FOR IT" (says nothing). No emoji.
 - speech: list of [start, end] time ranges inside the clip where {name} HIMSELF is talking. Leave out
   game characters, NPCs, cutscenes, songs, ads AND other streamers or friends on a call (for example
   IShowSpeed on a call with Kai Cenat): only {name}'s own words get captions.

@@ -190,7 +190,7 @@ def build_ass(words: list, start: float, end: float, path: Path, credit: str = "
                 f"{{\\an5\\pos(540,{tag_y})\\c{col}\\fscx60\\fscy60\\t(0,90,\\fscx110\\fscy110)\\t(90,160,\\fscx100\\fscy100)\\fad(0,200)}}{text}\n"
             )
     if hook:
-        h_end = min(3.5, dur)
+        h_end = min(4.0, dur)
         lines.append(
             f"Dialogue: 2,{_t(0)},{_t(h_end)},Hook,,0,0,0,,"
             f"{{\\an5\\pos(540,{hook_y})\\fad(120,200)\\fscx90\\fscy90\\t(0,120,\\fscx100\\fscy100)}}{_clean(hook)}\n"
