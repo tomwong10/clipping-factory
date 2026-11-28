@@ -20,7 +20,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Cap,{FONT},118,{WHITE},{WHITE},{BLACK},&H80000000,-1,0,0,0,100,100,1,0,1,9,5,5,50,50,0,1
+Style: Cap,{FONT},150,{WHITE},{WHITE},{BLACK},&H90000000,-1,0,0,0,100,100,2,0,1,11,6,5,50,50,0,1
 Style: Hook,{FONT},74,{BLACK},{BLACK},{WHITE},{WHITE},-1,0,0,0,100,100,1,0,3,18,0,5,90,90,0,1
 Style: Tag,{FONT},86,&H00FFFFFF,&H00FFFFFF,{BLACK},&H80000000,-1,0,0,0,100,100,2,0,1,7,4,5,50,50,0,1
 Style: Small,{FONT},46,{WHITE},{WHITE},{BLACK},&H99000000,-1,0,0,0,100,100,1,0,1,5,2,5,40,40,0,1
@@ -42,15 +42,18 @@ def _clean(text: str) -> str:
     return text.replace("{", "(").replace("}", ")").replace("\\", "").upper()
 
 
-def _chunks(words: list, size: int = 2, gap: float = 0.5) -> list:
-    groups, cur = [], []
-    for w in words:
-        if cur and (len(cur) >= size or w["start"] - cur[-1]["end"] > gap):
-            groups.append(cur)
-            cur = []
-        cur.append(w)
-    if cur:
-        groups.append(cur)
+def _chunks(words: list) -> list:
+    """One word on screen at a time; two only when a word is tiny (e.g. "NO WAY", "OH MY")."""
+    groups, i = [], 0
+    while i < len(words):
+        w = words[i]
+        nxt = words[i + 1] if i + 1 < len(words) else None
+        if nxt and len(w["word"]) <= 3 and len(w["word"]) + len(nxt["word"]) <= 8 and nxt["start"] - w["end"] < 0.25:
+            groups.append([w, nxt])
+            i += 2
+        else:
+            groups.append([w])
+            i += 1
     return groups
 
 
@@ -101,19 +104,18 @@ def build_ass(words: list, start: float, end: float, path: Path, credit: str = "
     cap_y = split_y if split_y else 1320  # sits across the line between facecam and gameplay
     hook_y = 1650
     lines = [ASS_HEADER]
-    for group in _chunks(clip_words):
-        g_end = group[-1]["end"] - start
-        for i, w in enumerate(group):
-            t0 = max(w["start"], start) - start
-            t1 = (group[i + 1]["start"] - start) if i + 1 < len(group) else g_end + 0.12
-            if t1 <= t0:
-                continue
-            parts = []
-            for j, other in enumerate(group):
-                txt = _clean(other["word"])
-                parts.append(f"{{\\c{YELLOW}}}{txt}{{\\c{WHITE}}}" if j == i else txt)
-            pop = "{\\fscx80\\fscy80\\t(0,70,\\fscx100\\fscy100)}" if i == 0 else ""
-            lines.append(f"Dialogue: 0,{_t(t0)},{_t(t1)},Cap,,0,0,0,,{{\\an5\\pos(540,{cap_y})}}{pop}{' '.join(parts)}\n")
+    groups = _chunks(clip_words)
+    for gi, group in enumerate(groups):
+        t0 = max(group[0]["start"], start) - start
+        nxt = groups[gi + 1][0]["start"] - start if gi + 1 < len(groups) else group[-1]["end"] - start + 0.15
+        t1 = min(nxt, group[-1]["end"] - start + 0.35, dur)
+        if t1 <= t0:
+            continue
+        text = " ".join(_clean(w["word"]) for w in group)
+        lines.append(
+            f"Dialogue: 0,{_t(t0)},{_t(t1)},Cap,,0,0,0,,"
+            f"{{\\an5\\pos(540,{cap_y})\\fscx82\\fscy82\\t(0,70,\\fscx104\\fscy104)\\t(70,120,\\fscx100\\fscy100)}}{text}\n"
+        )
     tag_y = cap_y + 150                 # under the captions, so it never covers his face
     for e in events or []:
         text = TAG_TEXT.get(e["type"])
@@ -154,7 +156,7 @@ def _filter(ass_name: str, crops: dict | None, src_w: int, src_h: int, events: l
         gw, gh, gx, gy = crops["game"]
         return (
             "[0:v]split=2[a][b];"
-            f"[a]crop={cw}:{ch}:{cx}:{cy},scale=1080:{crops['top_h']}:flags=lanczos[top];"
+            f"[a]crop={cw}:{ch}:{cx}:{cy},scale=1080:{crops['top_h']}:flags=lanczos,hqdn3d=1.5:1.5:3:3,unsharp=7:7:0.9:5:5:0.0[top];"
             f"[b]crop={gw}:{gh}:{gx}:{gy},scale=1080:{crops['bottom_h']}:flags=lanczos[bot];"
             f"[top][bot]vstack=inputs=2,drawbox=x=0:y={crops['top_h'] - 3}:w=1080:h=6:color=black@0.9:t=fill,"
             f"{sharpen},{subs}[v]"
@@ -202,7 +204,7 @@ def make_clip(src: Path, start: float, end: float, ass_path: Path, out: Path,
             return False
         return True
 
-    if not run(19, "6M"):
+    if not run(18, "6M"):
         return False
     if out.stat().st_size > 48_000_000:  # Telegram bots can send up to 50 MB
         log.info("Clip too big for Telegram, compressing")

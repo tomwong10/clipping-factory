@@ -112,7 +112,7 @@ def split_crops(face: tuple, src_w: int, src_h: int, top_h: int = 960, bottom_h:
     }
 
 
-def region_crops(region: list, src_w: int, src_h: int, top_h: int = 840) -> dict:
+def region_crops(region: list, src_w: int, src_h: int, top_h: int = 800) -> dict:
     """Split-screen crops when the facecam overlay position is known ([x, y, w, h] fractions)."""
     rx, ry, rw, rh = region[0] * src_w, region[1] * src_h, region[2] * src_w, region[3] * src_h
     aspect = 1080 / top_h

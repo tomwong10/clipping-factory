@@ -28,8 +28,11 @@ hot-take lines, chaos, wholesome moments. Rules:
 For each clip write:
 - hook: on-screen text for the first 3 seconds, 3 to 6 words, makes people stay to see what happens
   (e.g. "KAI DIDN'T SEE THIS COMING"), no emoji
-- speech: list of [start, end] time ranges inside the clip where the STREAMER (or people in his room)
-  is talking. Leave out game characters, NPCs, cutscenes, songs and ads, so only the streamer gets captions.
+- speech: list of [start, end] time ranges inside the clip where {name} HIMSELF is talking. Leave out
+  game characters, NPCs, cutscenes, songs, ads AND other streamers or friends on a call (for example
+  IShowSpeed on a call with Kai Cenat): only {name}'s own words get captions.
+- Only pick moments where {name} himself is the one talking or reacting. Skip moments carried by
+  someone else's voice, because the campaign needs {name} as the main focus.
 - events: effects are rare. Most clips get none or one, never more than two. Only add one when the moment
   is obvious and big, each {{"time": seconds (same timeline
   as the transcript), "type": one of "laugh" (he bursts out laughing), "shock" (big shocked reaction),

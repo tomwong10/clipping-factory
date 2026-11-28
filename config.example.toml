@@ -34,7 +34,7 @@ campaign_notes = "Reach LACY GTA VI Marathon pool. Footage must come from Lacy's
 name = "kaicenat"
 url = "https://www.twitch.tv/kaicenat"
 credit = "@kaicenat"
-facecam = [0.0, 0.33, 0.22, 0.22]   # where his webcam sits on the stream: [x, y, width, height] as fractions
+facecam = [0.016, 0.351, 0.152, 0.20]   # area around his face on stream: [x, y, width, height] as fractions
 hashtags = ["#KAICENAT", "#gta6"]
 # Past streams for the vod command: youtube.com/@KaiCenatLive and youtube.com/@KaiCenatGaming
 campaign_notes = "Clipped & Shipped Kai Cenat GTA 6 marathon pool (footage from 18 Nov 2026 onwards). Kai Cenat must be the primary focus for the WHOLE clip, not just the start, and every title must say Kai Cenat by name. Look for funny moments, memorable quotes and big reactions from his GTA 6 marathon. Never show him in a negative light, never invent a negative or false narrative, no hate-farming. No logos."
