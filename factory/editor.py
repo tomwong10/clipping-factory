@@ -57,8 +57,8 @@ def build_ass(words: list, start: float, end: float, path: Path, credit: str = "
               hook: str = "", split: bool = False) -> None:
     clip_words = [w for w in words if w["end"] > start and w["start"] < end]
     dur = end - start
-    cap_y = 900 if split else 1320      # just below the facecam on split-screen
-    hook_y = 1560 if split else 1650
+    cap_y = 1080 if split else 1320     # just below the facecam on split-screen
+    hook_y = 1640 if split else 1650
     lines = [ASS_HEADER]
     for group in _chunks(clip_words):
         g_end = group[-1]["end"] - start

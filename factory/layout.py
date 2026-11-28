@@ -83,17 +83,17 @@ def _even(v: float) -> int:
     return max(2, int(v) // 2 * 2)
 
 
-def split_crops(face: tuple, src_w: int, src_h: int, top_h: int = 768, bottom_h: int = 1152) -> dict:
+def split_crops(face: tuple, src_w: int, src_h: int, top_h: int = 960, bottom_h: int = 960) -> dict:
     """Works out the camera crop (top panel) and gameplay crop (bottom panel)."""
     fx, fy, fw, fh = face
     cam_aspect = 1080 / top_h
-    cam_w = min(src_w, max(fw * 3.4, src_w * 0.18))
+    cam_w = min(src_w, max(fw * 2.6, src_w * 0.14))
     cam_h = cam_w / cam_aspect
     if cam_h > src_h:
         cam_h = src_h
         cam_w = cam_h * cam_aspect
     cx = fx + fw / 2
-    cy = fy + fh * 0.65
+    cy = fy + fh * 0.55
     x = min(max(0, cx - cam_w / 2), src_w - cam_w)
     y = min(max(0, cy - cam_h / 2), src_h - cam_h)
     game_aspect = 1080 / bottom_h
