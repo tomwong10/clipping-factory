@@ -95,11 +95,11 @@ def clip_events(events: list, start: float, end: float) -> list:
 
 
 def build_ass(words: list, start: float, end: float, path: Path, credit: str = "", disclosure: str = "",
-              hook: str = "", split: bool = False, events: list | None = None) -> None:
+              hook: str = "", split_y: int | None = None, events: list | None = None) -> None:
     clip_words = [w for w in words if w["end"] > start and w["start"] < end]
     dur = end - start
-    cap_y = 960 if split else 1320      # sits across the line between facecam and gameplay
-    hook_y = 1640 if split else 1650
+    cap_y = split_y if split_y else 1320  # sits across the line between facecam and gameplay
+    hook_y = 1650
     lines = [ASS_HEADER]
     for group in _chunks(clip_words):
         g_end = group[-1]["end"] - start
@@ -191,7 +191,7 @@ def make_clip(src: Path, start: float, end: float, ass_path: Path, out: Path,
             "-ss", f"{start:.2f}", "-i", str(src.resolve()), *sfx_inputs, "-t", f"{end - start:.2f}",
             "-filter_complex", _filter(ass_path.name, crops, *src_size, events) + sfx_filter,
             "-map", "[v]", "-map", "[aout]" if sfx_filter else "0:a:0?",
-            "-c:v", "libx264", "-preset", "medium", "-profile:v", "high", "-crf", str(crf),
+            "-c:v", "libx264", "-preset", "fast", "-profile:v", "high", "-crf", str(crf),
             "-maxrate", maxrate, "-bufsize", "12M", "-pix_fmt", "yuv420p", "-r", "30",
             "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart",
             str(out.resolve()),

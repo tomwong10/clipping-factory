@@ -9,7 +9,7 @@ from pathlib import Path
 from . import telegram
 from .config import READY, WORK, Settings
 from .editor import build_ass, clip_events, make_clip
-from .layout import find_facecam, split_crops, video_size
+from .layout import find_facecam, region_crops, split_crops, video_size
 from .log import log
 from .picker import pick_moments
 from .transcribe import transcribe
@@ -78,7 +78,10 @@ def process_chunk(video: Path, channel, settings: Settings) -> list:
     words = [w for s in segments for w in s["words"]]
     src_size = video_size(video)
     crops = None
-    if settings.layout in ("auto", "split") and moments:
+    if settings.layout in ("auto", "split") and moments and len(channel.facecam) == 4:
+        crops = region_crops(channel.facecam, *src_size)
+        log.info("[%s] Using the facecam position from config.toml", channel.name)
+    elif settings.layout in ("auto", "split") and moments:
         try:
             face = find_facecam(video, duration)
         except Exception:
@@ -93,8 +96,16 @@ def process_chunk(video: Path, channel, settings: Settings) -> list:
         ass = work / f"{name}.ass"
         out = READY / f"{name}.mp4"
         events = clip_events(m.get("events"), m["start"], m["end"])
-        build_ass(words, m["start"], m["end"], ass, channel.credit, settings.disclosure,
-                  hook=m.get("hook") or "", split=crops is not None, events=events)
+        spoken = words
+        ranges = m.get("speech")
+        if isinstance(ranges, list) and ranges:
+            try:
+                rr = [(float(a), float(b)) for a, b in ranges]
+                spoken = [w for w in words if any(a - 0.3 <= (w["start"] + w["end"]) / 2 <= b + 0.3 for a, b in rr)]
+            except (TypeError, ValueError):
+                spoken = words
+        build_ass(spoken, m["start"], m["end"], ass, channel.credit, settings.disclosure,
+                  hook=m.get("hook") or "", split_y=crops["top_h"] if crops else None, events=events)
         if not make_clip(video, m["start"], m["end"], ass, out, crops, src_size, events):
             continue
         caption = _caption(m, channel, settings.disclosure)

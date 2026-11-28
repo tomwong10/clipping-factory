@@ -25,6 +25,7 @@ class Channel:
     hashtags: list = field(default_factory=list)
     campaign_notes: str = ""
     enabled: bool = True
+    facecam: list = field(default_factory=list)  # [x, y, w, h] as fractions of the frame
 
 
 @dataclass
