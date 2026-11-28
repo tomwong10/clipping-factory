@@ -38,7 +38,7 @@ def _t(sec: float) -> str:
     return f"{h}:{m:02d}:{s:05.2f}"
 
 
-SWEARS = re.compile(r"^(f+u+c*k+\w*|sh+i+t+\w*|b+i+t+c+h+\w*|h+e+l+l+|d+a+m+n+\w*|a+s+s+(hole)?s?|d+i+c+k+s?|"
+SWEARS = re.compile(r"^(f+u+c*k+\w*|(bull)?sh+i+t+(s|ty|ting|ted|head|heads|hole|holes|e)?|b+i+t+c+h+\w*|h+e+l+l+|d+a+m+n+\w*|a+s+s+(hole)?s?|d+i+c+k+s?|"
                     r"p+u+s+s+y+|bastards?|motherf\w*|crap)$", re.I)
 SLURS = re.compile(r"^(n+i+g+g+\w*|n+i+g+a+s?|n+i+g+e+r+s?|f+a+g+s?|f+a+g+g+o+t+s?)$", re.I)
 
