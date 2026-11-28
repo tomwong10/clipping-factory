@@ -3,7 +3,7 @@ with bold word-by-word captions and a hook title."""
 import subprocess
 from pathlib import Path
 
-from .config import FONTS
+from .config import FONTS, ROOT
 from .log import log
 
 FONT = "Anton"  # downloaded by install.sh; falls back to a default font if missing
@@ -22,6 +22,7 @@ ScaledBorderAndShadow: yes
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Cap,{FONT},118,{WHITE},{WHITE},{BLACK},&H80000000,-1,0,0,0,100,100,1,0,1,9,5,5,50,50,0,1
 Style: Hook,{FONT},74,{BLACK},{BLACK},{WHITE},{WHITE},-1,0,0,0,100,100,1,0,3,18,0,5,90,90,0,1
+Style: Tag,{FONT},86,&H00FFFFFF,&H00FFFFFF,{BLACK},&H80000000,-1,0,0,0,100,100,2,0,1,7,4,5,50,50,0,1
 Style: Small,{FONT},46,{WHITE},{WHITE},{BLACK},&H99000000,-1,0,0,0,100,100,1,0,1,5,2,5,40,40,0,1
 
 [Events]
@@ -53,11 +54,51 @@ def _chunks(words: list, size: int = 2, gap: float = 0.5) -> list:
     return groups
 
 
+TAG_TEXT = {"laugh": "*LAUGHING*", "shock": "*SHOCKED*", "money": "*KA-CHING*", "bad": "*NOOO*"}
+TAG_COLOUR = {"laugh": WHITE, "shock": WHITE, "money": "&H0000FF66", "bad": "&H003333FF", "good": "&H0000FF66"}
+
+SFX = {
+    # Generated with ffmpeg so there are no copyright issues.
+    "money": ("0.35*random(0)*exp(-70*t)+0.5*sin(2*PI*2093*t)*exp(-6*t)"
+              "+0.45*sin(2*PI*2637*t)*exp(-5*t)*gt(t,0.07)+0.3*sin(2*PI*3136*t)*exp(-6*t)*gt(t,0.12)", 0.9),
+    "good": ("0.5*sin(2*PI*1318*t)*exp(-6*t)+0.4*sin(2*PI*1760*t)*exp(-6*t)*gt(t,0.09)", 0.7),
+    "bad": ("0.45*sin(2*PI*(180-90*t)*t)*exp(-3*t)+0.2*sin(2*PI*(120-60*t)*t)*exp(-3*t)", 0.7),
+    "shock": ("0.4*sin(2*PI*(400+900*t)*t)*exp(-4*t)", 0.5),
+}
+
+
+def sfx_file(kind: str) -> Path | None:
+    if kind not in SFX:
+        return None
+    folder = ROOT / "assets" / "sfx"
+    folder.mkdir(parents=True, exist_ok=True)
+    out = folder / f"{kind}.wav"
+    if not out.exists():
+        expr, dur = SFX[kind]
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi",
+                        "-i", f"aevalsrc='{expr}':s=48000:d={dur}", "-ac", "2", str(out)], check=False)
+    return out if out.exists() else None
+
+
+def clip_events(events: list, start: float, end: float) -> list:
+    """Keeps events inside the clip, with times relative to the clip start."""
+    out = []
+    for e in events or []:
+        try:
+            t = float(e.get("time")) - start
+        except (TypeError, ValueError, AttributeError):
+            continue
+        kind = str(e.get("type", "")).lower()
+        if 0 <= t < end - start - 0.3 and kind in ("laugh", "shock", "money", "good", "bad"):
+            out.append({"t": t, "type": kind})
+    return sorted(out, key=lambda e: e["t"])[:6]
+
+
 def build_ass(words: list, start: float, end: float, path: Path, credit: str = "", disclosure: str = "",
-              hook: str = "", split: bool = False) -> None:
+              hook: str = "", split: bool = False, events: list | None = None) -> None:
     clip_words = [w for w in words if w["end"] > start and w["start"] < end]
     dur = end - start
-    cap_y = 1080 if split else 1320     # just below the facecam on split-screen
+    cap_y = 960 if split else 1320      # sits across the line between facecam and gameplay
     hook_y = 1640 if split else 1650
     lines = [ASS_HEADER]
     for group in _chunks(clip_words):
@@ -73,6 +114,15 @@ def build_ass(words: list, start: float, end: float, path: Path, credit: str = "
                 parts.append(f"{{\\c{YELLOW}}}{txt}{{\\c{WHITE}}}" if j == i else txt)
             pop = "{\\fscx80\\fscy80\\t(0,70,\\fscx100\\fscy100)}" if i == 0 else ""
             lines.append(f"Dialogue: 0,{_t(t0)},{_t(t1)},Cap,,0,0,0,,{{\\an5\\pos(540,{cap_y})}}{pop}{' '.join(parts)}\n")
+    tag_y = cap_y + 150                 # under the captions, so it never covers his face
+    for e in events or []:
+        text = TAG_TEXT.get(e["type"])
+        if text:
+            col = TAG_COLOUR.get(e["type"], WHITE)
+            lines.append(
+                f"Dialogue: 3,{_t(e['t'])},{_t(min(dur, e['t'] + 1.3))},Tag,,0,0,0,,"
+                f"{{\\an5\\pos(540,{tag_y})\\c{col}\\fscx60\\fscy60\\t(0,90,\\fscx110\\fscy110)\\t(90,160,\\fscx100\\fscy100)\\fad(0,200)}}{text}\n"
+            )
     if hook:
         h_end = min(3.5, dur)
         lines.append(
@@ -86,8 +136,18 @@ def build_ass(words: list, start: float, end: float, path: Path, credit: str = "
     path.write_text("".join(lines), encoding="utf-8")
 
 
-def _filter(ass_name: str, crops: dict | None, src_w: int, src_h: int) -> str:
-    subs = f"ass={ass_name}:fontsdir={FONTS}"
+def _flashes(events: list) -> str:
+    parts = []
+    for e in events or []:
+        col = {"good": "0x00FF66", "money": "0x00FF66", "bad": "0xFF2222", "shock": "0xFFFFFF"}.get(e["type"])
+        if col:
+            a, b = e["t"], e["t"] + 0.25
+            parts.append(f"drawbox=x=0:y=0:w=iw:h=ih:color={col}@0.28:t=fill:enable='between(t,{a:.2f},{b:.2f})'")
+    return ",".join(parts) + "," if parts else ""
+
+
+def _filter(ass_name: str, crops: dict | None, src_w: int, src_h: int, events: list | None = None) -> str:
+    subs = _flashes(events) + f"ass={ass_name}:fontsdir={FONTS}"
     sharpen = "unsharp=5:5:0.5:5:5:0.0"
     if crops:
         cw, ch, cx, cy = crops["cam"]
@@ -103,14 +163,34 @@ def _filter(ass_name: str, crops: dict | None, src_w: int, src_h: int) -> str:
     return f"[0:v]scale=-2:1920:flags=lanczos,crop=1080:1920,{sharpen},{subs}[v]"
 
 
+def _audio(events: list) -> tuple[list, str]:
+    """Extra sfx inputs and the filter that mixes them under the stream audio."""
+    inputs, chains, labels = [], [], ["[0:a]"]
+    for e in events or []:
+        f = sfx_file(e["type"])
+        if not f:
+            continue
+        idx = len(inputs) // 2 + 1
+        inputs += ["-i", str(f)]
+        ms = int(e["t"] * 1000)
+        chains.append(f"[{idx}:a]adelay={ms}|{ms},volume=0.9[s{idx}]")
+        labels.append(f"[s{idx}]")
+    if len(labels) == 1:
+        return [], ""
+    mix = f"{''.join(labels)}amix=inputs={len(labels)}:normalize=0:duration=first[aout]"
+    return inputs, ";" + ";".join(chains + [mix])
+
+
 def make_clip(src: Path, start: float, end: float, ass_path: Path, out: Path,
-              crops: dict | None = None, src_size: tuple = (1920, 1080)) -> bool:
+              crops: dict | None = None, src_size: tuple = (1920, 1080), events: list | None = None) -> bool:
+    sfx_inputs, sfx_filter = _audio(events)
+
     def run(crf: int, maxrate: str) -> bool:
         cmd = [
             "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-            "-ss", f"{start:.2f}", "-i", str(src.resolve()), "-t", f"{end - start:.2f}",
-            "-filter_complex", _filter(ass_path.name, crops, *src_size),
-            "-map", "[v]", "-map", "0:a:0?",
+            "-ss", f"{start:.2f}", "-i", str(src.resolve()), *sfx_inputs, "-t", f"{end - start:.2f}",
+            "-filter_complex", _filter(ass_path.name, crops, *src_size, events) + sfx_filter,
+            "-map", "[v]", "-map", "[aout]" if sfx_filter else "0:a:0?",
             "-c:v", "libx264", "-preset", "medium", "-profile:v", "high", "-crf", str(crf),
             "-maxrate", maxrate, "-bufsize", "12M", "-pix_fmt", "yuv420p", "-r", "30",
             "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart",

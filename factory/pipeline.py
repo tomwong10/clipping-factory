@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import telegram
 from .config import READY, WORK, Settings
-from .editor import build_ass, make_clip
+from .editor import build_ass, clip_events, make_clip
 from .layout import find_facecam, split_crops, video_size
 from .log import log
 from .picker import pick_moments
@@ -78,9 +78,10 @@ def process_chunk(video: Path, channel, settings: Settings) -> list:
         name = f"{channel.name}_{stamp}_{i:02d}"
         ass = work / f"{name}.ass"
         out = READY / f"{name}.mp4"
+        events = clip_events(m.get("events"), m["start"], m["end"])
         build_ass(words, m["start"], m["end"], ass, channel.credit, settings.disclosure,
-                  hook=m.get("hook") or "", split=crops is not None)
-        if not make_clip(video, m["start"], m["end"], ass, out, crops, src_size):
+                  hook=m.get("hook") or "", split=crops is not None, events=events)
+        if not make_clip(video, m["start"], m["end"], ass, out, crops, src_size, events):
             continue
         caption = _caption(m, channel, settings.disclosure)
         (READY / f"{name}.txt").write_text(caption + "\n")

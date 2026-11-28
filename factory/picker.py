@@ -27,12 +27,16 @@ hot-take lines, chaos, wholesome moments. Rules:
 For each clip write:
 - hook: on-screen text for the first 3 seconds, 3 to 6 words, makes people stay to see what happens
   (e.g. "KAI DIDN'T SEE THIS COMING"), no emoji
+- events: 0 to 4 moments inside the clip that deserve an effect, each {{"time": seconds (same timeline
+  as the transcript), "type": one of "laugh" (he bursts out laughing), "shock" (big shocked reaction),
+  "money" (someone makes or wins money), "good" (a win or something going right), "bad" (a fail, loss,
+  death or something going wrong)}}. Only real moments, never filler.
 - title: punchy and curiosity-driven, max 60 characters, never misleading
 - caption: 1 short line that makes people watch to the end, emoji allowed
 - hashtags: 3 to 5 relevant hashtags
 
 Reply with ONLY a JSON array and nothing else:
-[{{"start": 123.4, "end": 160.2, "score": 9, "hook": "...", "title": "...", "caption": "...", "hashtags": ["#..."]}}]
+[{{"start": 123.4, "end": 160.2, "score": 9, "hook": "...", "events": [{{"time": 140.5, "type": "money"}}], "title": "...", "caption": "...", "hashtags": ["#..."]}}]
 Score is 1-10 for how viral it will be."""
 
 HYPE = re.compile(
