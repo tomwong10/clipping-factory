@@ -133,3 +133,32 @@ def region_crops(region: list, src_w: int, src_h: int, top_h: int = 770) -> dict
         "top_h": top_h,
         "bottom_h": bottom_h,
     }
+
+
+def face_in_region(path: Path, region: list, times: list, src_w: int, src_h: int) -> bool:
+    """True if a face shows up inside the webcam area at any of the given times.
+    Used per clip, because streamers move or hide their webcam for cutscenes and menus."""
+    try:
+        import cv2
+        front = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+        side = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_profileface.xml")
+    except Exception:
+        return True  # can't check, so trust the configured position
+    x, y = int(region[0] * src_w), int(region[1] * src_h)
+    w, h = int(region[2] * src_w), int(region[3] * src_h)
+    with tempfile.TemporaryDirectory() as tmp:
+        for i, t in enumerate(times):
+            img = Path(tmp) / f"c{i}.jpg"
+            subprocess.run(
+                ["ffmpeg", "-nostdin", "-loglevel", "error", "-ss", f"{t:.1f}", "-i", str(path), "-frames:v", "1",
+                 "-vf", f"crop={w}:{h}:{x}:{y},scale={w * 3}:-2", "-y", str(img)],
+                capture_output=True,
+            )
+            frame = cv2.imread(str(img))
+            if frame is None:
+                continue
+            gray = cv2.equalizeHist(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY))
+            for cascade, image in ((front, gray), (side, gray), (side, cv2.flip(gray, 1))):
+                if len(cascade.detectMultiScale(image, 1.1, 4, minSize=(60, 60))):
+                    return True
+    return False
