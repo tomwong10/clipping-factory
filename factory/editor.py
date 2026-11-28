@@ -237,6 +237,10 @@ def _filter(ass_name: str, crops: dict | None, src_w: int, src_h: int, events: l
     subs = _flashes(events) + f"ass={ass_name}:fontsdir={FONTS}"
     cut = f"select='{_select(keep)}',setpts=N/FRAME_RATE/TB," if keep else ""
     sharpen = "unsharp=5:5:0.5:5:5:0.0"
+    if crops and crops.get("mode") == "fill":
+        sw = int(src_w * 1920 / src_h) // 2 * 2
+        x = int(min(max(crops["cx"] * sw - 540, 0), sw - 1080)) // 2 * 2
+        return f"[0:v]{cut}scale={sw}:1920:flags=lanczos,crop=1080:1920:{x}:0,{sharpen},{subs},setsar=1[v]"
     if crops:
         cw, ch, cx, cy = crops["cam"]
         gw, gh, gx, gy = crops["game"]

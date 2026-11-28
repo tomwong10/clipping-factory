@@ -68,7 +68,11 @@ def record_chunk(channel: Channel, settings: Settings) -> Path | None:
     return None
 
 
+LIVE: dict = {}  # channel name -> currently live?
+
+
 def watch_channel(channel: Channel, settings: Settings, queue, stop: threading.Event) -> None:
+    from .catchup import mark_live
     log.info("[%s] Watching %s", channel.name, channel.url)
     was_live = False
     while not stop.is_set():
@@ -76,12 +80,15 @@ def watch_channel(channel: Channel, settings: Settings, queue, stop: threading.E
             if not was_live:
                 log.info("[%s] is LIVE", channel.name)
                 was_live = True
+            LIVE[channel.name] = True
+            mark_live(channel.name)
             chunk = record_chunk(channel, settings)
             if chunk:
                 queue.put(chunk)
             else:
                 time.sleep(30)
             continue
+        LIVE[channel.name] = False
         if was_live:
             log.info("[%s] went offline", channel.name)
             was_live = False

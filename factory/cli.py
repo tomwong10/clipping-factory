@@ -101,7 +101,8 @@ def cmd_process(args) -> None:
 
 def cmd_watch(_args) -> None:
     from .pipeline import cleanup_ready, process_file
-    from .recorder import watch_channel
+    from .catchup import next_job
+    from .recorder import LIVE, watch_channel
     settings = config.load()
     channels = [c for c in settings.channels if c.enabled and c.url]
     if not channels:
@@ -116,6 +117,8 @@ def cmd_watch(_args) -> None:
 
     log.info("Factory running with %d channels: %s", len(channels), ", ".join(c.name for c in channels))
     last_cleanup = 0.0
+    last_catchup = 0.0
+    turn = 0
     try:
         while True:
             try:
@@ -125,6 +128,22 @@ def cmd_watch(_args) -> None:
             if path is not None and Path(path).exists():
                 name = Path(path).name.split("__")[0].removeprefix("vod-")
                 process_file(Path(path), settings.channel(name), settings)
+            elif (settings.catchup_hours_per_day > 0 and jobs.empty() and not any(LIVE.values())
+                  and time.time() - last_catchup > 1200):
+                # Nobody live: clip the next unclipped part of someone's latest stream.
+                last_catchup = time.time()
+                for i in range(len(channels)):
+                    c = channels[(turn + i) % len(channels)]
+                    try:
+                        job = next_job(c, settings, settings.catchup_hours_per_day)
+                    except Exception:
+                        log.exception("[%s] Catch-up check failed", c.name)
+                        job = None
+                    if job:
+                        turn = (turn + i + 1) % len(channels)
+                        process_file(job, c, settings)
+                        last_catchup = 0.0  # look for more straight away
+                        break
             if time.time() - last_cleanup > 3600:
                 cleanup_ready(settings.keep_ready_days)
                 last_cleanup = time.time()

@@ -72,6 +72,9 @@ def find_facecam(path: Path, duration: float, samples: int = 10) -> tuple | None
     if best is None or best_hits < max(3, len(per_frame) // 3):
         log.info("No steady facecam found (%d/%d frames), using full-frame layout", best_hits, len(per_frame))
         return None
+    if best[2] > scale_w * 0.12:
+        log.info("Face fills the camera (IRL / just chatting), using full-screen layout")
+        return None
     matches = [o for boxes in per_frame for o in boxes if _iou(best, o) > 0.3]
     xs = sorted(m[0] for m in matches)
     ys = sorted(m[1] for m in matches)
@@ -162,3 +165,34 @@ def face_in_region(path: Path, region: list, times: list, src_w: int, src_h: int
                 if len(cascade.detectMultiScale(image, 1.1, 4, minSize=(60, 60))):
                     return True
     return False
+
+
+def face_center_x(path: Path, times: list, src_w: int) -> float | None:
+    """Horizontal centre (0-1) of the biggest face at the given times, for full-screen crops."""
+    try:
+        import cv2
+        cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    except Exception:
+        return None
+    xs = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for i, t in enumerate(times):
+            img = Path(tmp) / f"x{i}.jpg"
+            subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-ss", f"{t:.1f}", "-i", str(path),
+                            "-frames:v", "1", "-vf", "scale=640:-2", "-y", str(img)], capture_output=True)
+            frame = cv2.imread(str(img))
+            if frame is None:
+                continue
+            faces = cascade.detectMultiScale(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), 1.1, 6, minSize=(40, 40))
+            if len(faces):
+                x, y, w, h = max(faces, key=lambda f: f[2] * f[3])
+                xs.append((x + w / 2) / 640)
+    if not xs:
+        return None
+    xs.sort()
+    return xs[len(xs) // 2]
+
+
+def fill_crop(cx: float | None) -> dict:
+    """Full-screen 9:16 crop, following the streamer's face when we know where it is."""
+    return {"mode": "fill", "cx": 0.5 if cx is None else min(max(cx, 0.0), 1.0)}

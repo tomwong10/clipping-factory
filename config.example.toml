@@ -13,7 +13,8 @@ check_every_seconds = 120   # how often to check if a channel has gone live
 keep_raw = false            # false = delete recordings after clipping (saves disk space)
 keep_ready_days = 3         # delete finished clips from the server after this many days
 send_to_telegram = true
-disclosure = "#ad"           # paid-clip disclosure: shown on screen for 3s and first in the caption ("" to turn off)
+disclosure = ""              # set to "#ad" for paid campaigns: shown on screen for 3s and first in the caption
+catchup_hours_per_day = 2    # when nobody is live, clip up to this many hours of each streamer's latest stream per day (0 = off)
 
 # One [[channels]] block per streamer.
 # name: short name, letters and numbers only (no spaces or underscores)
@@ -23,25 +24,31 @@ disclosure = "#ad"           # paid-clip disclosure: shown on screen for 3s and 
 # campaign_notes: paste the campaign rules here, the clip picker follows them
 
 [[channels]]
-name = "lacy"
-enabled = false             # paused for now, set to true to switch Lacy back on
-url = "https://www.twitch.tv/lacy"
-credit = "@lacy"
-hashtags = ["#LACY", "#gta6"]
-campaign_notes = "Reach LACY GTA VI Marathon pool. Footage must come from Lacy's GTA 6 marathon (started 18 Nov 2026). Lacy must be the main focus of every clip and the title must name him (Lacy). Never show him in a negative light. No logos."
-
-[[channels]]
 name = "kaicenat"
 url = "https://www.twitch.tv/kaicenat"
 credit = "@kaicenat"
-facecam = [0.016, 0.351, 0.152, 0.185]   # area around his face on stream: [x, y, width, height] as fractions
-hashtags = ["#KAICENAT", "#gta6"]
-# Past streams for the vod command: youtube.com/@KaiCenatLive and youtube.com/@KaiCenatGaming
-campaign_notes = "Clipped & Shipped Kai Cenat GTA 6 marathon pool (footage from 18 Nov 2026 onwards). Kai Cenat must be the primary focus for the WHOLE clip, not just the start, and every title must say Kai Cenat by name. Look for funny moments, memorable quotes and big reactions from his GTA 6 marathon. Never show him in a negative light, never invent a negative or false narrative, no hate-farming. No logos."
+facecam = [0.016, 0.351, 0.152, 0.185]   # his webcam box during gaming streams: [x, y, width, height] as fractions
+hashtags = ["#kaicenat", "#streamer"]
+campaign_notes = "Kai Cenat must be the main focus and every title must say Kai Cenat by name. Funny moments, quotes and big reactions. Never show him in a negative light."
+
+[[channels]]
+name = "lacy"
+url = "https://www.twitch.tv/lacy"
+credit = "@lacy"
+hashtags = ["#lacy", "#streamer"]
+campaign_notes = "Lacy must be the main focus and every title must name him (Lacy). Funny moments, IRL chaos and big reactions. Never show him in a negative light."
+
+[[channels]]
+name = "jasontheween"
+url = "https://www.twitch.tv/jasontheween"
+credit = "@jasontheween"
+hashtags = ["#jasontheween", "#streamer"]
+campaign_notes = "Jason (jasontheween) must be the main focus and every title must name him. Funny moments, IRL chaos and big reactions. Never show him in a negative light."
 
 [[channels]]
 name = "clix"
+enabled = false
 url = "https://www.twitch.tv/clix"
 credit = "@clix"
-hashtags = ["#Clix", "#gta6"]
-campaign_notes = "Reach Clix GTA VI Marathon pool. Only GTA 6 marathon moments. Clix must be the main focus and the title must name him. Never show him in a negative light. No logos."
+hashtags = ["#clix"]
+campaign_notes = "Clix must be the main focus and the title must name him."

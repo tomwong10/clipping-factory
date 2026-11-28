@@ -41,7 +41,8 @@ class Settings:
     keep_raw: bool = False
     keep_ready_days: int = 3
     send_to_telegram: bool = True
-    disclosure: str = "#ad"
+    disclosure: str = ""
+    catchup_hours_per_day: float = 2.0
     channels: list = field(default_factory=list)
 
     def channel(self, name: str) -> Channel:

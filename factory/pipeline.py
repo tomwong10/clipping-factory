@@ -9,7 +9,7 @@ from pathlib import Path
 from . import telegram
 from .config import READY, WORK, Settings
 from .editor import build_ass, clip_events, keep_intervals, kept_length, make_clip
-from .layout import face_in_region, find_facecam, region_crops, split_crops, video_size
+from .layout import face_center_x, face_in_region, fill_crop, find_facecam, region_crops, split_crops, video_size
 from .log import log
 from .picker import pick_moments
 from .transcribe import transcribe
@@ -105,17 +105,19 @@ def process_chunk(video: Path, channel, settings: Settings) -> list:
             except (TypeError, ValueError):
                 spoken = words
         clip_crops = crops
+        probe_times = [m["start"] + (m["end"] - m["start"]) * f for f in (0.2, 0.5, 0.8)]
         if crops and len(channel.facecam) == 4:
-            probe_times = [m["start"] + (m["end"] - m["start"]) * f for f in (0.2, 0.5, 0.8)]
             if not face_in_region(video, channel.facecam, probe_times, *src_size):
                 log.info("[%s] Webcam not in its usual spot for this clip, using full-screen layout", channel.name)
                 clip_crops = None
+        if clip_crops is None:
+            clip_crops = fill_crop(face_center_x(video, probe_times, src_size[0]))
         keep = keep_intervals(spoken, m["start"], m["end"], events)
         if kept_length(keep) < 6:
             log.info("[%s] Skipping a moment with almost no talking", channel.name)
             continue
         build_ass(spoken, m["start"], m["end"], ass, channel.credit, settings.disclosure,
-                  hook=m.get("hook") or "", split_y=clip_crops["top_h"] if clip_crops else None, events=events, keep=keep)
+                  hook=m.get("hook") or "", split_y=clip_crops.get("top_h"), events=events, keep=keep)
         if not make_clip(video, m["start"], m["end"], ass, out, clip_crops, src_size, events, keep):
             continue
         caption = _caption(m, channel, settings.disclosure)
