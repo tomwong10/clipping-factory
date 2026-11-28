@@ -56,7 +56,17 @@ def process_chunk(video: Path, channel, settings: Settings) -> list:
     if duration < 30:
         log.info("Skipping %s (too short)", video.name)
         return []
-    segments = transcribe(video, settings.whisper_model, settings.language)
+    key = video.name.split(".")[0]
+    if key.startswith("part"):
+        key = f"{video.parent.name}_{key}"
+    cache = WORK.parent / "transcripts" / f"{key}.json"
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    if cache.exists():
+        segments = json.loads(cache.read_text())
+        log.info("Using saved transcript for %s", video.name)
+    else:
+        segments = transcribe(video, settings.whisper_model, settings.language)
+        cache.write_text(json.dumps(segments))
     if not segments:
         log.info("No speech found in %s", video.name)
         return []
@@ -69,7 +79,11 @@ def process_chunk(video: Path, channel, settings: Settings) -> list:
     src_size = video_size(video)
     crops = None
     if settings.layout in ("auto", "split") and moments:
-        face = find_facecam(video, duration)
+        try:
+            face = find_facecam(video, duration)
+        except Exception:
+            log.exception("Facecam detection failed, using full-frame layout")
+            face = None
         if face:
             crops = split_crops(face, *src_size)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -120,6 +134,6 @@ def process_file(path: Path, channel, settings: Settings) -> list:
 
 def cleanup_ready(days: int) -> None:
     cutoff = time.time() - days * 86400
-    for f in READY.iterdir():
+    for f in list(READY.iterdir()) + list((WORK.parent / "transcripts").glob("*.json")):
         if f.is_file() and f.stat().st_mtime < cutoff:
             f.unlink(missing_ok=True)

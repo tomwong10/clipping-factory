@@ -39,7 +39,11 @@ def find_facecam(path: Path, duration: float, samples: int = 10) -> tuple | None
     src_w, src_h = video_size(path)
     scale_w = 640
     ratio = src_w / scale_w
-    cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    try:
+        cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    except Exception as e:  # e.g. an OpenCV build without face detection
+        log.warning("Face detection unavailable (%s), using full-frame layout", e)
+        return None
     per_frame = []
     with tempfile.TemporaryDirectory() as tmp:
         for i in range(samples):
