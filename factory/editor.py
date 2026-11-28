@@ -59,7 +59,7 @@ def _captionable(w: dict) -> bool:
     core = re.sub(r"[^A-Za-z0-9$%]", "", w["word"])
     if not core:
         return False
-    if len(core) == 1 and core.upper() not in ("I", "A", "O"):
+    if len(core) == 1 and core.upper() not in ("I", "A"):
         return False
     if core.isdigit() and len(core) <= 2:
         return False
