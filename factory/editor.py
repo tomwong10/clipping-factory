@@ -96,10 +96,55 @@ def clip_events(events: list, start: float, end: float) -> list:
     return sorted(out, key=lambda e: e["t"])[:6]
 
 
+def keep_intervals(words: list, start: float, end: float, events: list | None = None,
+                   max_gap: float = 1.0) -> list:
+    """Jump cuts: keep only the parts with talking (or a marked reaction), drop dead air between them.
+    Returns (a, b) ranges relative to the clip start."""
+    spans = [(max(start, w["start"] - 0.2), min(end, w["end"] + 0.4))
+             for w in words if w["end"] > start and w["start"] < end]
+    spans += [(start + e["t"] - 0.3, min(end, start + e["t"] + 1.5)) for e in (events or [])]
+    if not spans:
+        return [(0.0, end - start)]
+    spans.sort()
+    merged = [list(spans[0])]
+    for a, b in spans[1:]:
+        if a - merged[-1][1] <= max_gap:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    return [(round(a - start, 3), round(b - start, 3)) for a, b in merged if b - a > 0.15]
+
+
+def remap(t: float, keep: list) -> float | None:
+    """Clip time -> time after jump cuts (None if that moment was cut)."""
+    done = 0.0
+    for a, b in keep:
+        if t < a:
+            return done
+        if t <= b:
+            return done + (t - a)
+        done += b - a
+    return None
+
+
+def kept_length(keep: list) -> float:
+    return sum(b - a for a, b in keep)
+
+
 def build_ass(words: list, start: float, end: float, path: Path, credit: str = "", disclosure: str = "",
-              hook: str = "", split_y: int | None = None, events: list | None = None) -> None:
-    clip_words = [w for w in words if w["end"] > start and w["start"] < end]
-    dur = end - start
+              hook: str = "", split_y: int | None = None, events: list | None = None,
+              keep: list | None = None) -> None:
+    keep = keep or [(0.0, end - start)]
+    dur = kept_length(keep)
+    clip_words = []
+    for w in words:
+        if w["end"] <= start or w["start"] >= end:
+            continue
+        a, b = remap(w["start"] - start, keep), remap(w["end"] - start, keep)
+        if a is None or b is None or b <= a:
+            continue
+        clip_words.append({"start": start + a, "end": start + b, "word": w["word"]})
+    events = [dict(e, t=remap(e["t"], keep)) for e in (events or []) if remap(e["t"], keep) is not None]
     cap_y = split_y if split_y else 1320  # sits across the line between facecam and gameplay
     hook_y = 1650
     lines = [ASS_HEADER]
@@ -148,51 +193,62 @@ def _flashes(events: list) -> str:
     return ",".join(parts) + "," if parts else ""
 
 
-def _filter(ass_name: str, crops: dict | None, src_w: int, src_h: int, events: list | None = None) -> str:
+def _select(keep: list) -> str:
+    return "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in keep)
+
+
+def _filter(ass_name: str, crops: dict | None, src_w: int, src_h: int, events: list | None = None,
+            keep: list | None = None) -> str:
     subs = _flashes(events) + f"ass={ass_name}:fontsdir={FONTS}"
+    cut = f"select='{_select(keep)}',setpts=N/FRAME_RATE/TB," if keep else ""
     sharpen = "unsharp=5:5:0.5:5:5:0.0"
     if crops:
         cw, ch, cx, cy = crops["cam"]
         gw, gh, gx, gy = crops["game"]
         return (
-            "[0:v]split=2[a][b];"
+            f"[0:v]{cut}split=2[a][b];"
             f"[a]crop={cw}:{ch}:{cx}:{cy},scale=1080:{crops['top_h']}:flags=lanczos,hqdn3d=1.5:1.5:3:3,unsharp=7:7:0.9:5:5:0.0[top];"
             f"[b]crop={gw}:{gh}:{gx}:{gy},scale=1080:{crops['bottom_h']}:flags=lanczos[bot];"
             f"[top][bot]vstack=inputs=2,"
             f"{sharpen},{subs}[v]"
         )
     # Full-height centre crop: fills the whole 9:16 frame.
-    return f"[0:v]scale=-2:1920:flags=lanczos,crop=1080:1920,{sharpen},{subs}[v]"
+    return f"[0:v]{cut}scale=-2:1920:flags=lanczos,crop=1080:1920,{sharpen},{subs}[v]"
 
 
-def _audio(events: list) -> tuple[list, str]:
-    """Extra sfx inputs and the filter that mixes them under the stream audio."""
-    inputs, chains, labels = [], [], ["[0:a]"]
+def _audio(events: list, keep: list) -> tuple[list, str]:
+    """Stream audio cut to match the video, with sfx mixed under it. Output label [aout]."""
+    inputs, chains, labels = [], [], ["[a0]"]
+    base = f"[0:a]aselect='{_select(keep)}',asetpts=N/SR/TB[a0]"
     for e in events or []:
+        t = remap(e["t"], keep)
         f = sfx_file(e["type"])
-        if not f:
+        if t is None or not f:
             continue
         idx = len(inputs) // 2 + 1
         inputs += ["-i", str(f)]
-        ms = int(e["t"] * 1000)
+        ms = int(t * 1000)
         chains.append(f"[{idx}:a]adelay={ms}|{ms},volume=0.9[s{idx}]")
         labels.append(f"[s{idx}]")
     if len(labels) == 1:
-        return [], ""
+        return [], ";" + base.replace("[a0]", "[aout]")
     mix = f"{''.join(labels)}amix=inputs={len(labels)}:normalize=0:duration=first[aout]"
-    return inputs, ";" + ";".join(chains + [mix])
+    return inputs, ";" + ";".join([base] + chains + [mix])
 
 
 def make_clip(src: Path, start: float, end: float, ass_path: Path, out: Path,
-              crops: dict | None = None, src_size: tuple = (1920, 1080), events: list | None = None) -> bool:
-    sfx_inputs, sfx_filter = _audio(events)
+              crops: dict | None = None, src_size: tuple = (1920, 1080), events: list | None = None,
+              keep: list | None = None) -> bool:
+    keep = keep or [(0.0, end - start)]
+    flash_events = [dict(e, t=remap(e["t"], keep)) for e in (events or []) if remap(e["t"], keep) is not None]
+    sfx_inputs, sfx_filter = _audio(events, keep)
 
     def run(crf: int, maxrate: str) -> bool:
         cmd = [
             "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
             "-ss", f"{start:.2f}", "-i", str(src.resolve()), *sfx_inputs, "-t", f"{end - start:.2f}",
-            "-filter_complex", _filter(ass_path.name, crops, *src_size, events) + sfx_filter,
-            "-map", "[v]", "-map", "[aout]" if sfx_filter else "0:a:0?",
+            "-filter_complex", _filter(ass_path.name, crops, *src_size, flash_events, keep) + sfx_filter,
+            "-map", "[v]", "-map", "[aout]",
             "-c:v", "libx264", "-preset", "fast", "-profile:v", "high", "-crf", str(crf),
             "-maxrate", maxrate, "-bufsize", "12M", "-pix_fmt", "yuv420p", "-r", "30",
             "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart",

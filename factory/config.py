@@ -35,7 +35,7 @@ class Settings:
     chunk_minutes: int = 45
     clips_per_hour: int = 4
     min_clip_seconds: int = 10
-    max_clip_seconds: int = 30
+    max_clip_seconds: int = 22
     layout: str = "auto"
     check_every_seconds: int = 120
     keep_raw: bool = False

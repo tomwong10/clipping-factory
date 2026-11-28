@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import telegram
 from .config import READY, WORK, Settings
-from .editor import build_ass, clip_events, make_clip
+from .editor import build_ass, clip_events, keep_intervals, kept_length, make_clip
 from .layout import find_facecam, region_crops, split_crops, video_size
 from .log import log
 from .picker import pick_moments
@@ -104,13 +104,17 @@ def process_chunk(video: Path, channel, settings: Settings) -> list:
                 spoken = [w for w in words if any(a - 0.3 <= (w["start"] + w["end"]) / 2 <= b + 0.3 for a, b in rr)]
             except (TypeError, ValueError):
                 spoken = words
+        keep = keep_intervals(spoken, m["start"], m["end"], events)
+        if kept_length(keep) < 6:
+            log.info("[%s] Skipping a moment with almost no talking", channel.name)
+            continue
         build_ass(spoken, m["start"], m["end"], ass, channel.credit, settings.disclosure,
-                  hook=m.get("hook") or "", split_y=crops["top_h"] if crops else None, events=events)
-        if not make_clip(video, m["start"], m["end"], ass, out, crops, src_size, events):
+                  hook=m.get("hook") or "", split_y=crops["top_h"] if crops else None, events=events, keep=keep)
+        if not make_clip(video, m["start"], m["end"], ass, out, crops, src_size, events, keep):
             continue
         caption = _caption(m, channel, settings.disclosure)
         (READY / f"{name}.txt").write_text(caption + "\n")
-        log.info("[%s] Clip ready: %s (%.0fs)", channel.name, out.name, m["end"] - m["start"])
+        log.info("[%s] Clip ready: %s (%.0fs)", channel.name, out.name, kept_length(keep))
         if settings.send_to_telegram:
             telegram.send_video(out, caption)
         made.append(out)

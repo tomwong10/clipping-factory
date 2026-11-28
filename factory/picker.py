@@ -16,11 +16,12 @@ Campaign rules to follow: {notes}
 Pick up to {count} moments that work as standalone viral clips: big reactions, funny moments, hype, shocking or
 hot-take lines, chaos, wholesome moments. Rules:
 - Each clip is {min_s} to {max_s} seconds long. Make the clip only as long as the moment itself plus a
-  tiny lead-in: if the good part is 10 seconds, the clip is about 13-15 seconds. Most clips should be 12-25 seconds.
+  tiny lead-in: if the good part is 10 seconds, the clip is about 13-15 seconds. Most clips should be 12-20 seconds.
 - Get to the point fast: start only 2-4 seconds before the big moment, just enough lead-in to
   understand it. No long backstory. The first second must already be interesting (talking or
   reacting, never silence, menus or loading screens).
-- End 1 second after the peak reaction or punchline. No tail.
+- End 1 second after the peak reaction or punchline. Never include maps, menus, loading screens,
+  driving around or anything where nothing happens. No tail.
 - The clip must make sense without context.
 - Skip ads, sponsor reads, dead air, and anything that breaks TikTok rules (slurs, sexual content, gambling promotion).
 - Clips must not overlap.
