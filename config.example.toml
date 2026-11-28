@@ -6,8 +6,8 @@ whisper_model = "base"      # tiny / base / small / medium. Bigger = better capt
 language = "en"             # language of the streams ("" = auto-detect)
 chunk_minutes = 45          # streams are recorded and clipped in chunks this long
 clips_per_hour = 4          # how many clips to aim for per hour of stream
-min_clip_seconds = 12
-max_clip_seconds = 35
+min_clip_seconds = 10
+max_clip_seconds = 30
 layout = "auto"             # "auto" = facecam on top + gameplay below when a facecam is found, otherwise full-height crop; "fill" = always full-height crop
 check_every_seconds = 120   # how often to check if a channel has gone live
 keep_raw = false            # false = delete recordings after clipping (saves disk space)
