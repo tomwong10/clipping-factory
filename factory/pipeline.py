@@ -9,6 +9,7 @@ from pathlib import Path
 from . import telegram
 from .config import READY, WORK, Settings
 from .editor import build_ass, make_clip
+from .layout import find_facecam, split_crops, video_size
 from .log import log
 from .picker import pick_moments
 from .transcribe import transcribe
@@ -65,14 +66,21 @@ def process_chunk(video: Path, channel, settings: Settings) -> list:
 
     moments = pick_moments(segments, channel, settings, duration)
     words = [w for s in segments for w in s["words"]]
+    src_size = video_size(video)
+    crops = None
+    if settings.layout in ("auto", "split") and moments:
+        face = find_facecam(video, duration)
+        if face:
+            crops = split_crops(face, *src_size)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     made = []
     for i, m in enumerate(moments, 1):
         name = f"{channel.name}_{stamp}_{i:02d}"
         ass = work / f"{name}.ass"
         out = READY / f"{name}.mp4"
-        build_ass(words, m["start"], m["end"], ass, channel.credit, settings.disclosure)
-        if not make_clip(video, m["start"], m["end"], ass, out, settings.layout):
+        build_ass(words, m["start"], m["end"], ass, channel.credit, settings.disclosure,
+                  hook=m.get("hook") or "", split=crops is not None)
+        if not make_clip(video, m["start"], m["end"], ass, out, crops, src_size):
             continue
         caption = _caption(m, channel, settings.disclosure)
         (READY / f"{name}.txt").write_text(caption + "\n")

@@ -1,0 +1,108 @@
+"""Finds the streamer's facecam so clips can be laid out split-screen (face on top, gameplay below)."""
+import subprocess
+import tempfile
+from pathlib import Path
+
+from .log import log
+
+
+def video_size(path: Path) -> tuple[int, int]:
+    res = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+         "-of", "csv=p=0:s=x", str(path)],
+        capture_output=True, text=True,
+    )
+    try:
+        w, h = res.stdout.strip().split("x")[:2]
+        return int(w), int(h)
+    except ValueError:
+        return 1920, 1080
+
+
+def _iou(a, b) -> float:
+    ax, ay, aw, ah = a
+    bx, by, bw, bh = b
+    ix = max(0, min(ax + aw, bx + bw) - max(ax, bx))
+    iy = max(0, min(ay + ah, by + bh) - max(ay, by))
+    inter = ix * iy
+    union = aw * ah + bw * bh - inter
+    return inter / union if union else 0.0
+
+
+def find_facecam(path: Path, duration: float, samples: int = 10) -> tuple | None:
+    """Returns the face box (x, y, w, h) in source pixels if a webcam face stays in one place, else None."""
+    try:
+        import cv2
+    except ImportError:
+        log.warning("OpenCV not installed, using full-frame layout")
+        return None
+    src_w, src_h = video_size(path)
+    scale_w = 640
+    ratio = src_w / scale_w
+    cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    per_frame = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for i in range(samples):
+            t = duration * (i + 0.5) / samples
+            img = Path(tmp) / f"f{i}.jpg"
+            subprocess.run(
+                ["ffmpeg", "-nostdin", "-loglevel", "error", "-ss", f"{t:.1f}", "-i", str(path),
+                 "-frames:v", "1", "-vf", f"scale={scale_w}:-2", "-y", str(img)],
+                capture_output=True,
+            )
+            frame = cv2.imread(str(img))
+            if frame is None:
+                continue
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            faces = cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=6, minSize=(22, 22))
+            per_frame.append([tuple(int(v) for v in f) for f in faces])
+    if not per_frame:
+        return None
+    # A facecam stays in the same place across the stream; game characters move around.
+    best, best_hits = None, 0
+    for boxes in per_frame:
+        for box in boxes:
+            hits = sum(1 for other in per_frame if any(_iou(box, o) > 0.3 for o in other))
+            if hits > best_hits:
+                best, best_hits = box, hits
+    if best is None or best_hits < max(3, len(per_frame) // 3):
+        log.info("No steady facecam found (%d/%d frames), using full-frame layout", best_hits, len(per_frame))
+        return None
+    matches = [o for boxes in per_frame for o in boxes if _iou(best, o) > 0.3]
+    xs = sorted(m[0] for m in matches)
+    ys = sorted(m[1] for m in matches)
+    ws = sorted(m[2] for m in matches)
+    hs = sorted(m[3] for m in matches)
+    mid = len(matches) // 2
+    box = (xs[mid] * ratio, ys[mid] * ratio, ws[mid] * ratio, hs[mid] * ratio)
+    log.info("Facecam found in %d/%d frames at %s", best_hits, len(per_frame), [int(v) for v in box])
+    return box
+
+
+def _even(v: float) -> int:
+    return max(2, int(v) // 2 * 2)
+
+
+def split_crops(face: tuple, src_w: int, src_h: int, top_h: int = 768, bottom_h: int = 1152) -> dict:
+    """Works out the camera crop (top panel) and gameplay crop (bottom panel)."""
+    fx, fy, fw, fh = face
+    cam_aspect = 1080 / top_h
+    cam_w = min(src_w, max(fw * 3.4, src_w * 0.18))
+    cam_h = cam_w / cam_aspect
+    if cam_h > src_h:
+        cam_h = src_h
+        cam_w = cam_h * cam_aspect
+    cx = fx + fw / 2
+    cy = fy + fh * 0.65
+    x = min(max(0, cx - cam_w / 2), src_w - cam_w)
+    y = min(max(0, cy - cam_h / 2), src_h - cam_h)
+    game_aspect = 1080 / bottom_h
+    game_h = src_h
+    game_w = min(src_w, game_h * game_aspect)
+    gx = (src_w - game_w) / 2
+    return {
+        "cam": (_even(cam_w), _even(cam_h), _even(x), _even(y)),
+        "game": (_even(game_w), _even(game_h), _even(gx), 0),
+        "top_h": top_h,
+        "bottom_h": bottom_h,
+    }

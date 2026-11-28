@@ -15,19 +15,24 @@ Campaign rules to follow: {notes}
 
 Pick up to {count} moments that work as standalone viral clips: big reactions, funny moments, hype, shocking or
 hot-take lines, chaos, wholesome moments. Rules:
-- Each clip is {min_s} to {max_s} seconds long.
-- Start right before the hook (no slow build-up) and end just after the payoff.
+- Each clip is {min_s} to {max_s} seconds long. Aim for 30-50 seconds.
+- Give every clip a build-up: start 5-15 seconds BEFORE the big moment so viewers understand what is
+  happening and feel the tension, but the first 2 seconds must already be interesting (someone talking
+  or reacting, never silence or loading screens).
+- End 1-2 seconds after the peak reaction or punchline. No long tail.
 - The clip must make sense without context.
 - Skip ads, sponsor reads, dead air, and anything that breaks TikTok rules (slurs, sexual content, gambling promotion).
 - Clips must not overlap.
 
 For each clip write:
+- hook: on-screen text for the first 3 seconds, 3 to 6 words, makes people stay to see what happens
+  (e.g. "KAI DIDN'T SEE THIS COMING"), no emoji
 - title: punchy and curiosity-driven, max 60 characters, never misleading
 - caption: 1 short line that makes people watch to the end, emoji allowed
 - hashtags: 3 to 5 relevant hashtags
 
 Reply with ONLY a JSON array and nothing else:
-[{{"start": 123.4, "end": 160.2, "score": 9, "title": "...", "caption": "...", "hashtags": ["#..."]}}]
+[{{"start": 123.4, "end": 160.2, "score": 9, "hook": "...", "title": "...", "caption": "...", "hashtags": ["#..."]}}]
 Score is 1-10 for how viral it will be."""
 
 HYPE = re.compile(
