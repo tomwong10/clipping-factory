@@ -1,5 +1,8 @@
 """Speech to text with word timings, using faster-whisper on the CPU."""
+import subprocess
 from pathlib import Path
+
+import numpy as np
 
 from .log import log
 
@@ -17,12 +20,23 @@ def _get_model(name: str):
     return _model
 
 
+def _load_audio(path: Path, sr: int = 16000) -> np.ndarray:
+    """Decodes audio with ffmpeg (avoids PyAV version clashes)."""
+    out = subprocess.run(
+        ["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(path),
+         "-f", "f32le", "-ac", "1", "-ar", str(sr), "-"],
+        capture_output=True, check=True,
+    ).stdout
+    return np.frombuffer(out, np.float32).copy()
+
+
 def transcribe(path: Path, model_name: str = "small", language: str = "en") -> list:
     """Returns a list of segments: {start, end, text, words: [{start, end, word}]}."""
     model = _get_model(model_name)
     log.info("Transcribing %s", path.name)
+    audio = _load_audio(path)
     segments, _info = model.transcribe(
-        str(path),
+        audio,
         language=language or None,
         word_timestamps=True,
         vad_filter=True,
