@@ -238,31 +238,34 @@ def _filter(ass_name: str, crops: dict | None, src_w: int, src_h: int, events: l
     cut = f"select='{_select(keep)}',setpts=N/FRAME_RATE/TB," if keep else ""
     sharpen = "unsharp=5:5:0.5:5:5:0.0"
     if crops and crops.get("mode") == "fill":
-        sw = int(src_w * 1920 / src_h) // 2 * 2
-        x = int(min(max(crops["cx"] * sw - 540, 0), sw - 1080)) // 2 * 2
+        # Crop the 9:16 window out of the original first, then scale only that up (much faster than
+        # scaling the whole frame). fps=30 first so 60fps streams aren't processed twice over.
+        cw = int(src_h * 1080 / 1920) // 2 * 2
+        span = max(src_w - cw, 0)
+        x = int(min(max(crops["cx"] * src_w - cw / 2, 0), span)) // 2 * 2
         track = crops.get("track") or []
+        xexpr = str(x)
         if len(track) >= 2:
             # Moving crop that follows the face (times are from the clip start, before jump cuts).
-            pts = [(t, int(min(max(cx * sw - 540, 0), sw - 1080))) for t, cx in track]
-            expr = str(pts[-1][1])
+            pts = [(t, int(min(max(cx * src_w - cw / 2, 0), span))) for t, cx in track]
+            xexpr = str(pts[-1][1])
             for (t0, x0), (t1, x1) in reversed(list(zip(pts, pts[1:]))):
-                expr = f"if(lt(t,{t1:.2f}),{x0}+({x1 - x0})*(t-{t0:.2f})/{max(t1 - t0, 0.01):.2f},{expr})"
-            expr = f"if(lt(t,{pts[0][0]:.2f}),{pts[0][1]},{expr})"
-            return (f"[0:v]scale={sw}:1920:flags=lanczos,crop=w=1080:h=1920:x='{expr}':y=0,{cut}"
-                    f"{sharpen},{subs},setsar=1[v]")
-        return f"[0:v]{cut}scale={sw}:1920:flags=lanczos,crop=1080:1920:{x}:0,{sharpen},{subs},setsar=1[v]"
+                xexpr = f"if(lt(t,{t1:.2f}),{x0}+({x1 - x0})*(t-{t0:.2f})/{max(t1 - t0, 0.01):.2f},{xexpr})"
+            xexpr = f"if(lt(t,{pts[0][0]:.2f}),{pts[0][1]},{xexpr})"
+        return (f"[0:v]fps=30,crop=w={cw}:h={src_h}:x='{xexpr}':y=0,{cut}scale=1080:1920:flags=lanczos,"
+                f"{sharpen},{subs},setsar=1[v]")
     if crops:
         cw, ch, cx, cy = crops["cam"]
         gw, gh, gx, gy = crops["game"]
         return (
-            f"[0:v]{cut}split=2[a][b];"
+            f"[0:v]fps=30,{cut}split=2[a][b];"
             f"[a]crop={cw}:{ch}:{cx}:{cy},scale=1080:{crops['top_h']}:flags=lanczos,hqdn3d=1.5:1.5:3:3,unsharp=7:7:0.9:5:5:0.0[top];"
             f"[b]crop={gw}:{gh}:{gx}:{gy},scale=1080:{crops['bottom_h']}:flags=lanczos[bot];"
             f"[top][bot]vstack=inputs=2,"
             f"{sharpen},{subs},setsar=1[v]"
         )
     # Full-height centre crop: fills the whole 9:16 frame.
-    return f"[0:v]{cut}scale=-2:1920:flags=lanczos,crop=1080:1920,{sharpen},{subs},setsar=1[v]"
+    return f"[0:v]fps=30,{cut}scale=-2:1920:flags=lanczos,crop=1080:1920,{sharpen},{subs},setsar=1[v]"
 
 
 def _audio(events: list, keep: list) -> tuple[list, str]:
