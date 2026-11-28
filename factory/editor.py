@@ -156,10 +156,13 @@ def build_ass(words: list, start: float, end: float, path: Path, credit: str = "
         if t1 <= t0:
             continue
         text = " ".join(_clean(w["word"]) for w in group)
+        mood = next((e["type"] for e in events if e["type"] in ("good", "money", "bad")
+                     and e["t"] - 0.1 <= t0 <= e["t"] + 1.4), None)
+        colour = {"good": "\\c&H0055FF55&", "money": "\\c&H0055FF55&", "bad": "\\c&H004444FF&"}.get(mood, "")
         size = f"\\fs{int(min(200, 1000 / (len(text) * 0.46)))}" if len(text) > 10 else ""
         lines.append(
             f"Dialogue: 0,{_t(t0)},{_t(t1)},Cap,,0,0,0,,"
-            f"{{\\an5\\pos(540,{cap_y}){size}\\fscx82\\fscy82\\t(0,70,\\fscx104\\fscy104)\\t(70,120,\\fscx100\\fscy100)}}{text}\n"
+            f"{{\\an5\\pos(540,{cap_y}){size}{colour}\\fscx82\\fscy82\\t(0,70,\\fscx104\\fscy104)\\t(70,120,\\fscx100\\fscy100)}}{text}\n"
         )
     tag_y = cap_y + 150                 # under the captions, so it never covers his face
     for e in events or []:
@@ -188,8 +191,8 @@ def _flashes(events: list) -> str:
     for e in events or []:
         col = {"good": "0x00FF66", "money": "0x00FF66", "bad": "0xFF2222", "shock": "0xFFFFFF"}.get(e["type"])
         if col:
-            a, b = e["t"], e["t"] + 0.25
-            parts.append(f"drawbox=x=0:y=0:w=iw:h=ih:color={col}@0.28:t=fill:enable='between(t,{a:.2f},{b:.2f})'")
+            a, b = e["t"], e["t"] + 0.35
+            parts.append(f"drawbox=x=0:y=0:w=iw:h=ih:color={col}@0.18:t=fill:enable='between(t,{a:.2f},{b:.2f})'")
     return ",".join(parts) + "," if parts else ""
 
 
