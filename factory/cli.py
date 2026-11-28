@@ -110,6 +110,11 @@ def cmd_watch(_args) -> None:
     jobs: queue.Queue = queue.Queue()
     stop = threading.Event()
 
+    for part in sorted(config.INCOMING.glob("*.part")):  # half-recorded chunks from before a restart
+        if part.stat().st_size > 5_000_000:
+            part.rename(part.with_suffix(".ts"))
+        else:
+            part.unlink(missing_ok=True)
     for leftover in sorted(config.INCOMING.glob("*.ts")):  # finish anything from before a restart
         jobs.put(leftover)
     for c in channels:
