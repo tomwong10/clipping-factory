@@ -21,7 +21,7 @@ ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Cap,{FONT},200,{WHITE},{WHITE},{BLACK},&H90000000,-1,0,0,0,100,100,2,0,1,14,7,5,30,30,0,1
-Style: Hook,{FONT},104,{BLACK},{BLACK},{WHITE},&HB4000000,-1,0,0,0,100,100,1,0,3,26,10,5,70,70,0,1
+Style: Hook,{FONT},74,{BLACK},{BLACK},{WHITE},{WHITE},-1,0,0,0,100,100,1,0,3,18,0,5,90,90,0,1
 Style: Tag,{FONT},86,&H00FFFFFF,&H00FFFFFF,{BLACK},&H80000000,-1,0,0,0,100,100,2,0,1,7,4,5,50,50,0,1
 Style: Small,{FONT},46,{WHITE},{WHITE},{BLACK},&H99000000,-1,0,0,0,100,100,1,0,1,5,2,5,40,40,0,1
 
@@ -165,7 +165,7 @@ def build_ass(words: list, start: float, end: float, path: Path, credit: str = "
         clip_words.append({"start": start + a, "end": start + b, "word": w["word"]})
     events = [dict(e, t=remap(e["t"], keep)) for e in (events or []) if remap(e["t"], keep) is not None]
     cap_y = split_y if split_y else 1320  # sits across the line between facecam and gameplay
-    hook_y = 1300                       # middle of the gameplay, impossible to miss
+    hook_y = 1650
     lines = [ASS_HEADER]
     groups = _chunks(clip_words)
     for gi, group in enumerate(groups):
@@ -175,13 +175,10 @@ def build_ass(words: list, start: float, end: float, path: Path, credit: str = "
         if t1 <= t0:
             continue
         text = " ".join(_clean(w["word"]) for w in group)
-        mood = next((e["type"] for e in events if e["type"] in ("good", "money", "bad")
-                     and e["t"] - 0.1 <= t0 <= e["t"] + 1.4), None)
-        colour = {"good": "\\c&H0055FF55&", "money": "\\c&H0055FF55&", "bad": "\\c&H004444FF&"}.get(mood, "")
         size = f"\\fs{int(min(200, 1000 / (len(text) * 0.46)))}" if len(text) > 10 else ""
         lines.append(
             f"Dialogue: 0,{_t(t0)},{_t(t1)},Cap,,0,0,0,,"
-            f"{{\\an5\\pos(540,{cap_y}){size}{colour}\\fscx82\\fscy82\\t(0,70,\\fscx104\\fscy104)\\t(70,120,\\fscx100\\fscy100)}}{text}\n"
+            f"{{\\an5\\pos(540,{cap_y}){size}\\fscx82\\fscy82\\t(0,70,\\fscx104\\fscy104)\\t(70,120,\\fscx100\\fscy100)}}{text}\n"
         )
     tag_y = cap_y + 150                 # under the captions, so it never covers his face
     for e in events or []:
@@ -193,10 +190,10 @@ def build_ass(words: list, start: float, end: float, path: Path, credit: str = "
                 f"{{\\an5\\pos(540,{tag_y})\\c{col}\\fscx60\\fscy60\\t(0,90,\\fscx110\\fscy110)\\t(90,160,\\fscx100\\fscy100)\\fad(0,200)}}{text}\n"
             )
     if hook:
-        h_end = min(3.3, dur)
+        h_end = min(3.5, dur)
         lines.append(
             f"Dialogue: 2,{_t(0)},{_t(h_end)},Hook,,0,0,0,,"
-            f"{{\\an5\\pos(540,{hook_y})\\frz-2\\fscx55\\fscy55\\t(0,130,\\fscx112\\fscy112)\\t(130,220,\\fscx100\\fscy100)\\t(2900,3300,\\alpha&HFF&)}}{_clean(hook)}\n"
+            f"{{\\an5\\pos(540,{hook_y})\\fad(120,200)\\fscx90\\fscy90\\t(0,120,\\fscx100\\fscy100)}}{_clean(hook)}\n"
         )
     if credit:
         lines.append(f"Dialogue: 1,{_t(0)},{_t(dur)},Small,,0,0,0,,{{\\an5\\pos(540,1850)}}{_clean(credit)}\n")
@@ -210,8 +207,8 @@ def _flashes(events: list) -> str:
     for e in events or []:
         col = {"good": "0x00FF66", "money": "0x00FF66", "bad": "0xFF2222", "shock": "0xFFFFFF"}.get(e["type"])
         if col:
-            a, b = e["t"], e["t"] + 0.35
-            parts.append(f"drawbox=x=0:y=0:w=iw:h=ih:color={col}@0.18:t=fill:enable='between(t,{a:.2f},{b:.2f})'")
+            a, b = e["t"], e["t"] + 0.25
+            parts.append(f"drawbox=x=0:y=0:w=iw:h=ih:color={col}@0.28:t=fill:enable='between(t,{a:.2f},{b:.2f})'")
     return ",".join(parts) + "," if parts else ""
 
 
@@ -229,7 +226,7 @@ def _filter(ass_name: str, crops: dict | None, src_w: int, src_h: int, events: l
         gw, gh, gx, gy = crops["game"]
         return (
             f"[0:v]{cut}split=2[a][b];"
-            f"[a]crop={cw}:{ch}:{cx}:{cy},scale=1080:{crops['top_h']}:flags=lanczos,unsharp=5:5:0.9:5:5:0.0[top];"
+            f"[a]crop={cw}:{ch}:{cx}:{cy},scale=1080:{crops['top_h']}:flags=lanczos,hqdn3d=1.5:1.5:3:3,unsharp=7:7:0.9:5:5:0.0[top];"
             f"[b]crop={gw}:{gh}:{gx}:{gy},scale=1080:{crops['bottom_h']}:flags=lanczos[bot];"
             f"[top][bot]vstack=inputs=2,"
             f"{sharpen},{subs},setsar=1[v]"
