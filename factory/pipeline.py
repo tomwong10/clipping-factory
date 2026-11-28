@@ -6,9 +6,9 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import telegram
+from . import qa, telegram
 from .config import READY, WORK, Settings
-from .editor import build_ass, clip_events, keep_intervals, kept_length, make_clip
+from .editor import _captionable, build_ass, clip_events, keep_intervals, kept_length, make_clip
 from .layout import face_center_x, face_in_region, fill_crop, find_facecam, region_crops, split_crops, video_size
 from .log import log
 from .picker import pick_moments
@@ -116,13 +116,35 @@ def process_chunk(video: Path, channel, settings: Settings) -> list:
         if kept_length(keep) < 6:
             log.info("[%s] Skipping a moment with almost no talking", channel.name)
             continue
-        build_ass(spoken, m["start"], m["end"], ass, channel.credit, settings.disclosure,
-                  hook=m.get("hook") or "", split_y=clip_crops.get("top_h"), events=events, keep=keep)
-        if not make_clip(video, m["start"], m["end"], ass, out, clip_crops, src_size, events, keep):
+        def render(crops_now):
+            build_ass(spoken, m["start"], m["end"], ass, channel.credit, settings.disclosure,
+                      hook=m.get("hook") or "", split_y=crops_now.get("top_h"), events=events, keep=keep)
+            return make_clip(video, m["start"], m["end"], ass, out, crops_now, src_size, events, keep)
+
+        if not render(clip_crops):
             continue
+        length = kept_length(keep)
+        if settings.self_check:
+            shown = [w for w in spoken if m["start"] <= w["start"] <= m["end"] and _captionable(w)]
+            verdict = qa.check(out, length, channel.name, shown, m.get("hook", ""), m.get("title", ""))
+            if not verdict["pass"] and verdict["problem"] == "layout" and clip_crops.get("top_h"):
+                log.info("[%s] Self-check: layout problem (%s), remaking full-screen", channel.name, verdict["reason"])
+                clip_crops = fill_crop(face_center_x(video, probe_times, src_size[0]))
+                if not render(clip_crops):
+                    continue
+                verdict = qa.check(out, length, channel.name, shown, m.get("hook", ""), m.get("title", ""))
+            if not verdict["pass"] or (verdict["score"] and verdict["score"] < settings.min_score):
+                log.info("[%s] Self-check REJECTED %s: %s (%s, score %s)", channel.name, name,
+                         verdict["reason"], verdict["problem"], verdict["score"])
+                rejected = READY / "rejected"
+                rejected.mkdir(exist_ok=True)
+                out.replace(rejected / out.name)
+                (rejected / f"{name}.txt").write_text(json.dumps({**verdict, "title": m.get("title")}) + "\n")
+                continue
+            log.info("[%s] Self-check passed %s (score %s): %s", channel.name, name, verdict["score"], verdict["reason"])
         caption = _caption(m, channel, settings.disclosure)
         (READY / f"{name}.txt").write_text(caption + "\n")
-        log.info("[%s] Clip ready: %s (%.0fs)", channel.name, out.name, kept_length(keep))
+        log.info("[%s] Clip ready: %s (%.0fs)", channel.name, out.name, length)
         if settings.send_to_telegram:
             telegram.send_video(out, caption)
         made.append(out)
@@ -157,6 +179,6 @@ def process_file(path: Path, channel, settings: Settings) -> list:
 
 def cleanup_ready(days: int) -> None:
     cutoff = time.time() - days * 86400
-    for f in list(READY.iterdir()) + list((WORK.parent / "transcripts").glob("*.json")):
+    for f in list(READY.iterdir()) + list((READY / "rejected").glob("*")) + list((WORK.parent / "transcripts").glob("*.json")):
         if f.is_file() and f.stat().st_mtime < cutoff:
             f.unlink(missing_ok=True)

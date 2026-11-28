@@ -13,17 +13,26 @@ The text you receive is a transcript of a livestream by {name}. Each line is [st
 
 Campaign rules to follow: {notes}
 
-Pick up to {count} moments that work as standalone viral clips: big reactions, funny moments, hype, shocking or
-hot-take lines, chaos, wholesome moments. Rules:
+Pick up to {count} moments that work as standalone viral clips. What is going viral for {name}-style clips
+right now (researched from this month's top Shorts, TikToks and Reels), best first:
+1. Interactions with other people: a guest, friend, family member, cameraman, a stranger IRL or another
+   famous streamer or celebrity (calling someone's mum, roasting a friend, a celebrity reacting to him).
+2. Getting roasted, exposed or embarrassed, and fails ("went 0-3", "failed 3 times in a row", falling over).
+3. Huge laughing fits and over-the-top shocked reactions.
+4. Wholesome moments (keeping a promise, helping someone, a genuine emotional reaction).
+5. Big events and news moments (awards, a new game, a big announcement).
+Plain gameplay with no reaction does badly. Rules:
 - Choose each clip's length by what keeps people watching to the end, between {min_s} and {max_s} seconds.
   A single quick reaction or line: 8-15 seconds. A moment with a setup and a payoff: 15-25 seconds.
+  Most viral clips this month were 8-30 seconds.
   Only go longer (up to {max_s}) when the story keeps escalating and every few seconds has something new.
   If people would swipe away before the end, it is too long: cut it.
   Dead air between lines is removed automatically, so judge length by the talking and action.
 - Get to the point fast: start only 2-4 seconds before the big moment, just enough lead-in to
   understand it. No long backstory. The first second must already be interesting (talking or
   reacting, never silence, menus or loading screens).
-- End 1 second after the peak reaction or punchline. Never include maps, menus, loading screens,
+- End right on the peak reaction or punchline (at most 1 second after), so the clip feels like it cuts off
+  and people rewatch it. Rewatches are what push clips viral. Never include maps, menus, loading screens,
   driving around or anything where nothing happens. No tail.
 - The clip must make sense to someone who has never watched the stream. If the moment needs
   backstory, either start a little earlier so the viewer hears the setup, or make sure the hook
@@ -48,9 +57,12 @@ For each clip write:
   death or something going wrong), "tag" (with "text": 1-3 words saying what he is doing or reacting
   to, shown like *USING VAPE* or *GETS ARRESTED*, only when it is obvious from what is said)}}.
   If in doubt, leave it out.
-- title: punchy and curiosity-driven, max 60 characters, never misleading
+- title: the viral format right now is the streamer's full name + what happens, in third person, then
+  1-2 emoji from 😭 😂 💀 🥀 💔. Max 60 characters, never misleading. Examples of the style:
+  "Kai Cenat Calls His Friend's Mom After He Misbehaves 😭", "Lacy Got Roasted By His Own Cameraman 💀",
+  "Jason Went 0-3 And Lost It 😭💔". Name anyone famous who is in the moment.
 - caption: 1 short line that makes people watch to the end, emoji allowed
-- hashtags: 3 to 5 relevant hashtags
+- hashtags: 3 to 5 relevant hashtags: the streamer, anyone famous in it, the game or event, and #streamer
 
 Reply with ONLY a JSON array and nothing else:
 [{{"start": 123.4, "end": 160.2, "score": 9, "hook": "...", "speech": [[123.4, 131.0], [133.2, 160.2]], "events": [], "title": "...", "caption": "...", "hashtags": ["#..."]}}]

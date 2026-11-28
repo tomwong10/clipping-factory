@@ -152,6 +152,15 @@ def cmd_watch(_args) -> None:
         stop.set()
 
 
+def cmd_qa(args) -> None:
+    from .pipeline import probe_duration
+    from .qa import check
+    for f in args.files:
+        path = Path(f)
+        v = check(path, probe_duration(path), args.channel, [], "", "")
+        print(f"{path.name}: {'PASS' if v['pass'] else 'FAIL'} score {v['score']} [{v['problem']}] {v['reason']}")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(prog="factory", description="Clip Factory")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -169,5 +178,9 @@ def main() -> None:
     pr.add_argument("--channel", required=True)
     pr.set_defaults(fn=cmd_process)
     sub.add_parser("watch").set_defaults(fn=cmd_watch)
+    q = sub.add_parser("qa")
+    q.add_argument("files", nargs="+")
+    q.add_argument("--channel", default="kaicenat")
+    q.set_defaults(fn=cmd_qa)
     args = p.parse_args()
     args.fn(args)
