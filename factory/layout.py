@@ -139,8 +139,8 @@ def region_crops(region: list, src_w: int, src_h: int, top_h: int = 770) -> dict
 
 
 def face_in_region(path: Path, region: list, times: list, src_w: int, src_h: int) -> bool:
-    """True if a face shows up inside the webcam area at any of the given times.
-    Used per clip, because streamers move or hide their webcam for cutscenes and menus."""
+    """True if a face shows up inside the webcam area in most of the given frames.
+    Used per clip, because streamers move, stand up or hide their webcam for cutscenes and menus."""
     try:
         import cv2
         front = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
@@ -149,6 +149,7 @@ def face_in_region(path: Path, region: list, times: list, src_w: int, src_h: int
         return True  # can't check, so trust the configured position
     x, y = int(region[0] * src_w), int(region[1] * src_h)
     w, h = int(region[2] * src_w), int(region[3] * src_h)
+    hits = seen = 0
     with tempfile.TemporaryDirectory() as tmp:
         for i, t in enumerate(times):
             img = Path(tmp) / f"c{i}.jpg"
@@ -160,11 +161,12 @@ def face_in_region(path: Path, region: list, times: list, src_w: int, src_h: int
             frame = cv2.imread(str(img))
             if frame is None:
                 continue
+            seen += 1
             gray = cv2.equalizeHist(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY))
-            for cascade, image in ((front, gray), (side, gray), (side, cv2.flip(gray, 1))):
-                if len(cascade.detectMultiScale(image, 1.1, 4, minSize=(60, 60))):
-                    return True
-    return False
+            if any(len(c.detectMultiScale(im, 1.1, 4, minSize=(60, 60)))
+                   for c, im in ((front, gray), (side, gray), (side, cv2.flip(gray, 1)))):
+                hits += 1
+    return seen == 0 or hits * 2 > seen
 
 
 def face_center_x(path: Path, times: list, src_w: int) -> float | None:

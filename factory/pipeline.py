@@ -105,7 +105,7 @@ def process_chunk(video: Path, channel, settings: Settings) -> list:
             except (TypeError, ValueError):
                 spoken = words
         clip_crops = crops
-        probe_times = [m["start"] + (m["end"] - m["start"]) * f for f in (0.2, 0.5, 0.8)]
+        probe_times = [m["start"] + (m["end"] - m["start"]) * f for f in (0.1, 0.3, 0.5, 0.7, 0.9)]
         if crops and len(channel.facecam) == 4:
             if not face_in_region(video, channel.facecam, probe_times, *src_size):
                 log.info("[%s] Webcam not in its usual spot for this clip, using full-screen layout", channel.name)
