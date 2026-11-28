@@ -15,8 +15,11 @@ Campaign rules to follow: {notes}
 
 Pick up to {count} moments that work as standalone viral clips: big reactions, funny moments, hype, shocking or
 hot-take lines, chaos, wholesome moments. Rules:
-- Each clip is {min_s} to {max_s} seconds long. Make the clip only as long as the moment itself plus a
-  tiny lead-in: if the good part is 10 seconds, the clip is about 13-15 seconds. Most clips should be 12-20 seconds.
+- Choose each clip's length by what keeps people watching to the end, between {min_s} and {max_s} seconds.
+  A single quick reaction or line: 8-15 seconds. A moment with a setup and a payoff: 15-25 seconds.
+  Only go longer (up to {max_s}) when the story keeps escalating and every few seconds has something new.
+  If people would swipe away before the end, it is too long: cut it.
+  Dead air between lines is removed automatically, so judge length by the talking and action.
 - Get to the point fast: start only 2-4 seconds before the big moment, just enough lead-in to
   understand it. No long backstory. The first second must already be interesting (talking or
   reacting, never silence, menus or loading screens).

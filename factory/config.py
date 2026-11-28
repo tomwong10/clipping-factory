@@ -34,8 +34,8 @@ class Settings:
     language: str = "en"
     chunk_minutes: int = 45
     clips_per_hour: int = 4
-    min_clip_seconds: int = 10
-    max_clip_seconds: int = 22
+    min_clip_seconds: int = 8
+    max_clip_seconds: int = 45
     layout: str = "auto"
     check_every_seconds: int = 120
     keep_raw: bool = False
