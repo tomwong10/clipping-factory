@@ -41,7 +41,9 @@ For each clip write:
   is obvious and big, each {{"time": seconds (same timeline
   as the transcript), "type": one of "laugh" (he bursts out laughing), "shock" (big shocked reaction),
   "money" (someone makes or wins money), "good" (a win or something going right), "bad" (a fail, loss,
-  death or something going wrong)}}. If in doubt, leave it out.
+  death or something going wrong), "tag" (with "text": 1-3 words saying what he is doing or reacting
+  to, shown like *USING VAPE* or *GETS ARRESTED*, only when it is obvious from what is said)}}.
+  If in doubt, leave it out.
 - title: punchy and curiosity-driven, max 60 characters, never misleading
 - caption: 1 short line that makes people watch to the end, emoji allowed
 - hashtags: 3 to 5 relevant hashtags

@@ -1,5 +1,6 @@
 """Cuts clips to vertical 9:16: split-screen (facecam top, gameplay bottom) or a full-height crop,
 with bold word-by-word captions and a hook title."""
+import re
 import subprocess
 from pathlib import Path
 
@@ -37,7 +38,22 @@ def _t(sec: float) -> str:
     return f"{h}:{m:02d}:{s:05.2f}"
 
 
+SWEARS = re.compile(r"^(f+u+c*k+\w*|sh+i+t+\w*|b+i+t+c+h+\w*|h+e+l+l+|d+a+m+n+\w*|a+s+s+(hole)?s?|d+i+c+k+s?|"
+                    r"p+u+s+s+y+|bastards?|motherf\w*|crap)$", re.I)
+SLURS = re.compile(r"^(n+i+g+g?\w*|f+a+g+\w*)$", re.I)
+
+
+def _censor(word: str) -> str:
+    core = re.sub(r"[^A-Za-z]", "", word)
+    if SLURS.match(core):
+        return core[0] + "*" * (len(core) - 1)
+    if SWEARS.match(core):
+        return core[0] + re.sub(r"[AEIOUaeiou]", "*", core[1:])
+    return word
+
+
 def _clean(text: str) -> str:
+    text = " ".join(_censor(w) for w in text.split())
     return text.replace("{", "(").replace("}", ")").replace("\\", "").upper()
 
 
@@ -91,8 +107,11 @@ def clip_events(events: list, start: float, end: float) -> list:
         except (TypeError, ValueError, AttributeError):
             continue
         kind = str(e.get("type", "")).lower()
-        if 0 <= t < end - start - 0.3 and kind in ("laugh", "shock", "money", "good", "bad"):
-            out.append({"t": t, "type": kind})
+        if 0 <= t < end - start - 0.3 and kind in ("laugh", "shock", "money", "good", "bad", "tag"):
+            text = str(e.get("text") or "")[:24].strip(" *")
+            if kind == "tag" and not text:
+                continue
+            out.append({"t": t, "type": kind, "text": text})
     return sorted(out, key=lambda e: e["t"])[:6]
 
 
@@ -166,7 +185,7 @@ def build_ass(words: list, start: float, end: float, path: Path, credit: str = "
         )
     tag_y = cap_y + 150                 # under the captions, so it never covers his face
     for e in events or []:
-        text = TAG_TEXT.get(e["type"])
+        text = f"*{e['text'].upper()}*" if e.get("text") else TAG_TEXT.get(e["type"])
         if text:
             col = TAG_COLOUR.get(e["type"], WHITE)
             lines.append(
