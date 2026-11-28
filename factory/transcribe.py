@@ -44,7 +44,8 @@ def transcribe(path: Path, model_name: str = "small", language: str = "en") -> l
     out = []
     for s in segments:
         words = [
-            {"start": float(w.start), "end": float(w.end), "word": w.word.strip()}
+            {"start": float(w.start), "end": float(w.end), "word": w.word.strip(),
+             "p": round(float(getattr(w, "probability", 1.0) or 0.0), 3)}
             for w in (s.words or [])
             if w.word and w.word.strip()
         ]

@@ -52,6 +52,20 @@ def _censor(word: str) -> str:
     return word
 
 
+def _captionable(w: dict) -> bool:
+    """Skip words the speech-to-text wasn't sure about, and stray letters/numbers from garbled audio."""
+    if w.get("p", 1.0) < 0.45:
+        return False
+    core = re.sub(r"[^A-Za-z0-9$%]", "", w["word"])
+    if not core:
+        return False
+    if len(core) == 1 and core.upper() not in ("I", "A", "O"):
+        return False
+    if core.isdigit() and len(core) <= 2:
+        return False
+    return True
+
+
 def _clean(text: str) -> str:
     text = " ".join(_censor(w) for w in text.split())
     return text.replace("{", "(").replace("}", ")").replace("\\", "").upper()
@@ -158,6 +172,8 @@ def build_ass(words: list, start: float, end: float, path: Path, credit: str = "
     clip_words = []
     for w in words:
         if w["end"] <= start or w["start"] >= end:
+            continue
+        if not _captionable(w):
             continue
         a, b = remap(w["start"] - start, keep), remap(w["end"] - start, keep)
         if a is None or b is None or b <= a:
