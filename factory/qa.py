@@ -26,7 +26,8 @@ Title: {title}
 Judge it like a strict clip-page editor. Fail it if ANY of these is true:
 - layout: squashed or stretched picture, face cut off or missing from the webcam panel, the top panel
   shows the wrong thing (gameplay, an overlay, an empty box), or the person is far off centre
-- captions: garbled, random letters or numbers, wrong language, or obviously wrong words
+- captions: garbled, random letters or numbers, wrong language, or several obviously wrong words.
+  One or two misheard words is a small flaw: take 1 point off the score but do NOT fail for it.
 - context: a viewer with no context could not tell what is happening, even with the hook
 - boring: nothing happens (menus, loading, maps, driving with no talking)
 

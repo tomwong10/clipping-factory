@@ -195,6 +195,52 @@ def face_center_x(path: Path, times: list, src_w: int) -> float | None:
     return xs[len(xs) // 2]
 
 
-def fill_crop(cx: float | None) -> dict:
+def face_track(path: Path, start: float, end: float, step: float = 0.5) -> list:
+    """Follows the main face through a clip (moving IRL cameras): [(seconds from clip start, centre 0-1)].
+    Sticks to the face nearest the last one, so a friend walking into shot doesn't steal the crop."""
+    try:
+        import cv2
+        front = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+        side = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_profileface.xml")
+    except Exception:
+        return []
+    raw = []
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-ss", f"{start:.2f}", "-t", f"{end - start:.2f}",
+                        "-i", str(path), "-vf", f"fps={1 / step},scale=640:-2", "-y", f"{tmp}/f%04d.jpg"],
+                       capture_output=True)
+        for i, img in enumerate(sorted(Path(tmp).glob("f*.jpg"))):
+            frame = cv2.imread(str(img))
+            if frame is None:
+                continue
+            gray = cv2.equalizeHist(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY))
+            found = []
+            for c, im, flip in ((front, gray, False), (side, gray, False), (side, cv2.flip(gray, 1), True)):
+                for (x, y, w, h) in c.detectMultiScale(im, 1.1, 5, minSize=(36, 36)):
+                    cx = (x + w / 2) / 640
+                    found.append((1 - cx if flip else cx, w * h))
+            raw.append((i * step, found))
+    if not any(f for _, f in raw):
+        return []
+    # Start from the biggest face seen early on, then follow the nearest face each step.
+    first = next(f for _, f in raw if f)
+    pos = max(first, key=lambda f: f[1])[0]
+    track = []
+    for t, found in raw:
+        if found:
+            near = min(found, key=lambda f: abs(f[0] - pos))
+            if abs(near[0] - pos) < 0.35:
+                pos = near[0]
+        track.append((t, pos))
+    # Smooth: median of 5 then average of 3, so the camera glides instead of jittering.
+    xs = [x for _, x in track]
+    med = [sorted(xs[max(0, i - 2):i + 3])[len(xs[max(0, i - 2):i + 3]) // 2] for i in range(len(xs))]
+    avg = [sum(med[max(0, i - 1):i + 2]) / len(med[max(0, i - 1):i + 2]) for i in range(len(med))]
+    return [(t, round(x, 4)) for (t, _), x in zip(track, avg)]
+
+
+def fill_crop(cx: float | None, track: list | None = None) -> dict:
     """Full-screen 9:16 crop, following the streamer's face when we know where it is."""
-    return {"mode": "fill", "cx": 0.5 if cx is None else min(max(cx, 0.0), 1.0)}
+    if track and cx is None:
+        cx = sorted(x for _, x in track)[len(track) // 2]
+    return {"mode": "fill", "cx": 0.5 if cx is None else min(max(cx, 0.0), 1.0), "track": track or []}

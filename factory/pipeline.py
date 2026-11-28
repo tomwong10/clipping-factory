@@ -9,7 +9,7 @@ from pathlib import Path
 from . import publish, qa, telegram
 from .config import READY, WORK, Settings
 from .editor import _captionable, build_ass, clip_events, keep_intervals, kept_length, make_clip
-from .layout import face_center_x, face_in_region, fill_crop, find_facecam, region_crops, split_crops, video_size
+from .layout import face_center_x, face_in_region, face_track, fill_crop, find_facecam, region_crops, split_crops, video_size
 from .log import log
 from .picker import pick_moments
 from .transcribe import transcribe
@@ -111,7 +111,7 @@ def process_chunk(video: Path, channel, settings: Settings) -> list:
                 log.info("[%s] Webcam not in its usual spot for this clip, using full-screen layout", channel.name)
                 clip_crops = None
         if clip_crops is None:
-            clip_crops = fill_crop(face_center_x(video, probe_times, src_size[0]))
+            clip_crops = fill_crop(None, face_track(video, m["start"], m["end"]))
         keep = keep_intervals(spoken, m["start"], m["end"], events)
         if kept_length(keep) < 6:
             log.info("[%s] Skipping a moment with almost no talking", channel.name)
@@ -130,7 +130,7 @@ def process_chunk(video: Path, channel, settings: Settings) -> list:
             verdict = qa.check(out, length, channel.name, shown, m.get("hook", ""), m.get("title", ""))
             if not verdict["pass"] and verdict["problem"] == "layout" and clip_crops.get("top_h"):
                 log.info("[%s] Self-check: layout problem (%s), remaking full-screen", channel.name, verdict["reason"])
-                clip_crops = fill_crop(face_center_x(video, probe_times, src_size[0]))
+                clip_crops = fill_crop(None, face_track(video, m["start"], m["end"]))
                 if not render(clip_crops):
                     continue
                 verdict = qa.check(out, length, channel.name, shown, m.get("hook", ""), m.get("title", ""))

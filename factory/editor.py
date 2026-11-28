@@ -240,6 +240,16 @@ def _filter(ass_name: str, crops: dict | None, src_w: int, src_h: int, events: l
     if crops and crops.get("mode") == "fill":
         sw = int(src_w * 1920 / src_h) // 2 * 2
         x = int(min(max(crops["cx"] * sw - 540, 0), sw - 1080)) // 2 * 2
+        track = crops.get("track") or []
+        if len(track) >= 2:
+            # Moving crop that follows the face (times are from the clip start, before jump cuts).
+            pts = [(t, int(min(max(cx * sw - 540, 0), sw - 1080))) for t, cx in track]
+            expr = str(pts[-1][1])
+            for (t0, x0), (t1, x1) in reversed(list(zip(pts, pts[1:]))):
+                expr = f"if(lt(t,{t1:.2f}),{x0}+({x1 - x0})*(t-{t0:.2f})/{max(t1 - t0, 0.01):.2f},{expr})"
+            expr = f"if(lt(t,{pts[0][0]:.2f}),{pts[0][1]},{expr})"
+            return (f"[0:v]scale={sw}:1920:flags=lanczos,crop=w=1080:h=1920:x='{expr}':y=0,{cut}"
+                    f"{sharpen},{subs},setsar=1[v]")
         return f"[0:v]{cut}scale={sw}:1920:flags=lanczos,crop=1080:1920:{x}:0,{sharpen},{subs},setsar=1[v]"
     if crops:
         cw, ch, cx, cy = crops["cam"]
