@@ -6,7 +6,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import qa, telegram
+from . import publish, qa, telegram
 from .config import READY, WORK, Settings
 from .editor import _captionable, build_ass, clip_events, keep_intervals, kept_length, make_clip
 from .layout import face_center_x, face_in_region, fill_crop, find_facecam, region_crops, split_crops, video_size
@@ -124,6 +124,7 @@ def process_chunk(video: Path, channel, settings: Settings) -> list:
         if not render(clip_crops):
             continue
         length = kept_length(keep)
+        verdict = None
         if settings.self_check:
             shown = [w for w in spoken if m["start"] <= w["start"] <= m["end"] and _captionable(w)]
             verdict = qa.check(out, length, channel.name, shown, m.get("hook", ""), m.get("title", ""))
@@ -147,6 +148,11 @@ def process_chunk(video: Path, channel, settings: Settings) -> list:
         log.info("[%s] Clip ready: %s (%.0fs)", channel.name, out.name, length)
         if settings.send_to_telegram:
             telegram.send_video(out, caption)
+        publish.publish(out, settings.publish_dir, {
+            "channel": channel.name, "title": m.get("title") or "", "caption": caption,
+            "hashtags": m.get("hashtags") or [], "hook": m.get("hook") or "", "seconds": round(length),
+            "score": (verdict or {}).get("score", 0), "pick_score": m.get("score", 0),
+        })
         made.append(out)
     shutil.rmtree(work, ignore_errors=True)
     return made
@@ -177,7 +183,8 @@ def process_file(path: Path, channel, settings: Settings) -> list:
     return made
 
 
-def cleanup_ready(days: int) -> None:
+def cleanup_ready(days: int, publish_dir: str = "") -> None:
+    publish.cleanup(publish_dir, days)
     cutoff = time.time() - days * 86400
     for f in list(READY.iterdir()) + list((READY / "rejected").glob("*")) + list((WORK.parent / "transcripts").glob("*.json")):
         if f.is_file() and f.stat().st_mtime < cutoff:

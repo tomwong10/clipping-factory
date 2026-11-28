@@ -44,6 +44,7 @@ class Settings:
     disclosure: str = ""
     catchup_hours_per_day: float = 2.0
     self_check: bool = True
+    publish_dir: str = "/srv/clips"
     min_score: int = 6
     channels: list = field(default_factory=list)
 

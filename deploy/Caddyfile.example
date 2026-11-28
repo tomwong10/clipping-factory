@@ -1,0 +1,9 @@
+# Serves finished clips over HTTPS so vidIQ can import them for scheduled posts.
+# install.sh/setup replaces HOST and TOKEN.
+HOST {
+	handle_path /TOKEN/* {
+		root * /srv/clips
+		file_server
+	}
+	respond 404
+}

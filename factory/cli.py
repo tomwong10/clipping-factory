@@ -150,7 +150,7 @@ def cmd_watch(_args) -> None:
                         last_catchup = 0.0  # look for more straight away
                         break
             if time.time() - last_cleanup > 3600:
-                cleanup_ready(settings.keep_ready_days)
+                cleanup_ready(settings.keep_ready_days, settings.publish_dir)
                 last_cleanup = time.time()
     except KeyboardInterrupt:
         log.info("Stopping")
