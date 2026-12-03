@@ -228,14 +228,29 @@ def _flashes(events: list) -> str:
     return ",".join(parts) + "," if parts else ""
 
 
-def _select(keep: list) -> str:
-    return "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in keep)
+def _cut(keep: list, audio: bool) -> str:
+    """Jump cuts as filtergraph text that sits mid-chain (ends with ',' or a label).
+
+    Each kept piece is trimmed on the stream's own clock and shifted by the same amount for audio and
+    video, then joined with concat. This keeps lip sync even when the recording has dropped audio
+    packets (Twitch ad skips, network blips): the old select/asetpts=N/SR approach counted samples,
+    so every gap pulled the audio later for the rest of the clip.
+    """
+    p = "a" if audio else ""
+    n = len(keep)
+    tag = "ka" if audio else "kv"
+    heads = "".join(f"[{tag}p{i}]" for i in range(n))
+    parts = [f"{p}split={n}{heads}" if n > 1 else f"{p}null{heads}"]
+    for i, (a, b) in enumerate(keep):
+        parts.append(f"[{tag}p{i}]{p}trim=start={a:.3f}:end={b:.3f},{p}setpts=PTS-{a:.3f}/TB[{tag}q{i}]")
+    tails = "".join(f"[{tag}q{i}]" for i in range(n))
+    return ";".join(parts) + f";{tails}concat=n={n}:v={0 if audio else 1}:a={1 if audio else 0}"
 
 
 def _filter(ass_name: str, crops: dict | None, src_w: int, src_h: int, events: list | None = None,
             keep: list | None = None) -> str:
     subs = _flashes(events) + f"ass={ass_name}:fontsdir={FONTS}"
-    cut = f"select='{_select(keep)}',setpts=N/FRAME_RATE/TB," if keep else ""
+    cut = _cut(keep, audio=False) + "," if keep else ""
     sharpen = "unsharp=5:5:0.5:5:5:0.0"
     if crops and crops.get("mode") == "fill":
         # Crop the 9:16 window out of the original first, then scale only that up (much faster than
@@ -252,26 +267,28 @@ def _filter(ass_name: str, crops: dict | None, src_w: int, src_h: int, events: l
             for (t0, x0), (t1, x1) in reversed(list(zip(pts, pts[1:]))):
                 xexpr = f"if(lt(t,{t1:.2f}),{x0}+({x1 - x0})*(t-{t0:.2f})/{max(t1 - t0, 0.01):.2f},{xexpr})"
             xexpr = f"if(lt(t,{pts[0][0]:.2f}),{pts[0][1]},{xexpr})"
-        return (f"[0:v]fps=30,crop=w={cw}:h={src_h}:x='{xexpr}':y=0,{cut}scale=1080:1920:flags=lanczos,"
+        return (f"[0:v]fps=30:start_time=0,crop=w={cw}:h={src_h}:x='{xexpr}':y=0,{cut}scale=1080:1920:flags=lanczos,"
                 f"{sharpen},{subs},setsar=1[v]")
     if crops:
         cw, ch, cx, cy = crops["cam"]
         gw, gh, gx, gy = crops["game"]
         return (
-            f"[0:v]fps=30,{cut}split=2[a][b];"
+            f"[0:v]fps=30:start_time=0,{cut}split=2[a][b];"
             f"[a]crop={cw}:{ch}:{cx}:{cy},scale=1080:{crops['top_h']}:flags=lanczos,hqdn3d=1.5:1.5:3:3,unsharp=7:7:0.9:5:5:0.0[top];"
             f"[b]crop={gw}:{gh}:{gx}:{gy},scale=1080:{crops['bottom_h']}:flags=lanczos[bot];"
             f"[top][bot]vstack=inputs=2,"
             f"{sharpen},{subs},setsar=1[v]"
         )
     # Full-height centre crop: fills the whole 9:16 frame.
-    return f"[0:v]fps=30,{cut}scale=-2:1920:flags=lanczos,crop=1080:1920,{sharpen},{subs},setsar=1[v]"
+    return f"[0:v]fps=30:start_time=0,{cut}scale=-2:1920:flags=lanczos,crop=1080:1920,{sharpen},{subs},setsar=1[v]"
 
 
 def _audio(events: list, keep: list) -> tuple[list, str]:
     """Stream audio cut to match the video, with sfx mixed under it. Output label [aout]."""
     inputs, chains, labels = [], [], ["[a0]"]
-    base = f"[0:a]aselect='{_select(keep)}',asetpts=N/SR/TB[a0]"
+    # aresample async fills dropped-audio gaps with silence (and trims overlaps) so the audio follows
+    # its timestamps, the same clock the video uses; first_pts=0 lines both up at the clip start.
+    base = f"[0:a]aresample=48000:async=1000:first_pts=0,{_cut(keep, audio=True)}[a0]"
     for e in events or []:
         t = remap(e["t"], keep)
         f = sfx_file(e["type"])
