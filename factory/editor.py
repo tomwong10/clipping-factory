@@ -7,6 +7,13 @@ from pathlib import Path
 from .config import FONTS, ROOT
 from .log import log
 
+# Keeps audio on the same clock as the video. Twitch recordings drop audio packets (ad skips, network
+# blips): this fills every gap over 20 ms with silence and trims overlaps, so speech stays on its
+# timestamps. async=1 means fill/trim only, never stretch: the old async=1000 let ffmpeg speed audio up
+# or slow it down by ~2% and, around gaps, threw it 0.5-1.5 s out (voice not matching the mouth).
+# first_pts=0 starts the audio at the file's (or the seek point's) zero, where the video starts.
+AUDIO_SYNC = "aresample=48000:async=1:min_hard_comp=0.02:first_pts=0"
+
 FONT = "Anton"  # downloaded by install.sh; falls back to a default font if missing
 WHITE = "&H00FFFFFF"
 BLACK = "&H00000000"
@@ -286,9 +293,7 @@ def _filter(ass_name: str, crops: dict | None, src_w: int, src_h: int, events: l
 def _audio(events: list, keep: list) -> tuple[list, str]:
     """Stream audio cut to match the video, with sfx mixed under it. Output label [aout]."""
     inputs, chains, labels = [], [], ["[a0]"]
-    # aresample async fills dropped-audio gaps with silence (and trims overlaps) so the audio follows
-    # its timestamps, the same clock the video uses; first_pts=0 lines both up at the clip start.
-    base = f"[0:a]aresample=48000:async=1000:first_pts=0,{_cut(keep, audio=True)}[a0]"
+    base = f"[0:a]{AUDIO_SYNC},{_cut(keep, audio=True)}[a0]"
     for e in events or []:
         t = remap(e["t"], keep)
         f = sfx_file(e["type"])

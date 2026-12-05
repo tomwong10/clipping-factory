@@ -24,6 +24,9 @@ def _load_audio(path: Path, sr: int = 16000) -> np.ndarray:
     """Decodes audio with ffmpeg (avoids PyAV version clashes)."""
     out = subprocess.run(
         ["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(path),
+         # Fill dropped-audio gaps with silence so Whisper's word times are on the video's clock.
+         # Without this every gap made later words (and their subtitles) land too early.
+         "-af", "aresample=async=1:min_hard_comp=0.02:first_pts=0",
          "-f", "f32le", "-ac", "1", "-ar", str(sr), "-"],
         capture_output=True, check=True,
     ).stdout
