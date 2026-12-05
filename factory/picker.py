@@ -165,13 +165,20 @@ def _snap(m: dict, words: list, duration: float, settings: Settings) -> dict | N
     return m
 
 
-def pick_moments(segments: list, channel: Channel, settings: Settings, duration: float) -> list:
+class ClaudeUnavailable(RuntimeError):
+    """Claude could not pick moments (usually the Pro plan's usage limit). The chunk should be retried later."""
+
+
+def pick_moments(segments: list, channel: Channel, settings: Settings, duration: float,
+                 allow_fallback: bool = True) -> list:
     hours = max(duration / 3600, 0.25)
     count = max(1, round(settings.clips_per_hour * hours))
     try:
         raw = ask_claude(segments, channel, settings, count)
         log.info("[%s] Claude picked %d moments", channel.name, len(raw))
     except Exception as e:
+        if not allow_fallback:
+            raise ClaudeUnavailable(str(e)) from e
         log.warning("[%s] Claude picking failed (%s), using backup picker", channel.name, e)
         raw = fallback(segments, settings, count)
 

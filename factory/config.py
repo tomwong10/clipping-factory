@@ -9,11 +9,12 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 INCOMING = DATA / "incoming"
 WORK = DATA / "work"
+RETRY = DATA / "retry"  # chunks waiting for Claude to be available again
 READY = ROOT / "output" / "ready"
 LOGS = ROOT / "logs"
 FONTS = ROOT / "assets" / "fonts"
 
-for _d in (INCOMING, WORK, READY, LOGS, FONTS):
+for _d in (INCOMING, WORK, RETRY, READY, LOGS, FONTS):
     _d.mkdir(parents=True, exist_ok=True)
 
 
@@ -46,6 +47,9 @@ class Settings:
     self_check: bool = True
     publish_dir: str = "/srv/clips"
     min_score: int = 6
+    retry_when_claude_down: bool = True  # save chunks for later instead of making untitled, unchecked clips
+    retry_max_files: int = 4             # most chunks kept waiting for Claude (each can be ~1-2 GB)
+    retry_max_hours: int = 12            # older waiting chunks are deleted
     channels: list = field(default_factory=list)
 
     def channel(self, name: str) -> Channel:

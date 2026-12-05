@@ -17,6 +17,10 @@ disclosure = ""              # set to "#ad" for paid campaigns: shown on screen 
 catchup_hours_per_day = 2    # when nobody is live, clip up to this many hours of each streamer's latest stream per day (0 = off)
 self_check = true          # Claude looks at frames of every finished clip and rejects broken or weak ones before Telegram
 min_score = 6              # clips the self-check scores below this are rejected (1-10)
+retry_when_claude_down = true  # Claude unavailable (Pro usage limit)? Save the recording and clip it properly later,
+                               # instead of making untitled, unscored clips. false = old backup picker
+retry_max_files = 4            # most recordings kept waiting (each can be 1-2 GB)
+retry_max_hours = 12           # waiting recordings older than this are deleted
 
 # One [[channels]] block per streamer.
 # name: short name, letters and numbers only (no spaces or underscores)
@@ -46,6 +50,14 @@ url = "https://www.twitch.tv/jasontheween"
 credit = "@jasontheween"
 hashtags = ["#jasontheween", "#streamer"]
 campaign_notes = "Jason (jasontheween) must be the main focus and every title must name him. Funny moments, IRL chaos and big reactions. Never show him in a negative light."
+
+[[channels]]
+name = "ishowspeed"
+enabled = false            # set to true once you've joined his clipping program
+url = "https://www.youtube.com/@IShowSpeed/live"
+credit = "@ishowspeed"
+hashtags = ["#ishowspeed", "#speed", "#streamer"]
+campaign_notes = "IShowSpeed must be the main focus and every title must say IShowSpeed or Speed by name. Funny moments, IRL chaos, big reactions and celebrity/athlete interactions. Never show him in a negative light. (Paste his program's exact rules here.)"
 
 [[channels]]
 name = "clix"

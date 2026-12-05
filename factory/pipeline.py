@@ -7,11 +7,11 @@ from datetime import datetime
 from pathlib import Path
 
 from . import publish, qa, telegram
-from .config import READY, WORK, Settings
+from .config import READY, RETRY, WORK, Settings
 from .editor import _captionable, build_ass, clip_events, keep_intervals, kept_length, make_clip
 from .layout import face_center_x, face_in_region, face_track, fill_crop, find_facecam, region_crops, split_crops, video_size
 from .log import log
-from .picker import pick_moments
+from .picker import ClaudeUnavailable, pick_moments
 from .transcribe import transcribe
 
 
@@ -51,6 +51,44 @@ def _caption(m: dict, channel, disclosure: str = "") -> str:
     return "\n\n".join(x for x in (disclosure, title, body, " ".join(tags[:8])) if x)
 
 
+DEFERRED: set = set()  # chunks moved to RETRY this run (process_file must not delete them)
+_last_down_notice = 0.0
+
+
+def _defer(video: Path, channel, key: str, cache: Path, reason: str) -> None:
+    """Claude is unavailable: keep the chunk (and its transcript) to clip properly later."""
+    global _last_down_notice
+    retry_name = key if key.startswith(f"{channel.name}__") else f"{channel.name}__retry-{key}"
+    target = RETRY / f"{retry_name}{video.suffix}"
+    if video.resolve() != target.resolve():
+        shutil.move(str(video), str(target))
+        retry_cache = cache.parent / f"{retry_name}.json"
+        if cache.exists() and not retry_cache.exists():
+            shutil.copyfile(cache, retry_cache)
+    DEFERRED.add(str(target.resolve()))
+    log.warning("[%s] Claude unavailable (%s). Saved %s to clip later", channel.name, reason[:200], target.name)
+    if time.time() - _last_down_notice > 3 * 3600:
+        _last_down_notice = time.time()
+        telegram.send_message("⚠️ Clip factory: Claude isn't available (probably the Pro plan usage limit). "
+                              "Recordings are being saved and will be clipped when it's back.")
+
+
+def next_retry(settings: Settings):
+    """Newest waiting chunk (fresh clips are worth more), after deleting old or excess ones."""
+    for f in RETRY.glob("*.failed"):
+        f.unlink(missing_ok=True)
+    files = sorted(RETRY.glob("*.ts"), key=lambda f: f.stat().st_mtime, reverse=True)
+    cutoff = time.time() - settings.retry_max_hours * 3600
+    keep = []
+    for f in files:
+        if f.stat().st_mtime < cutoff or len(keep) >= settings.retry_max_files:
+            log.info("Dropping old waiting chunk %s", f.name)
+            f.unlink(missing_ok=True)
+        else:
+            keep.append(f)
+    return keep[0] if keep else None
+
+
 def process_chunk(video: Path, channel, settings: Settings) -> list:
     duration = probe_duration(video)
     if duration < 30:
@@ -74,8 +112,14 @@ def process_chunk(video: Path, channel, settings: Settings) -> list:
     work.mkdir(parents=True, exist_ok=True)
     (work / "transcript.json").write_text(json.dumps(segments))
 
-    moments = pick_moments(segments, channel, settings, duration)
-    words = [w for s in segments for w in s["words"]]
+    try:
+        moments = pick_moments(segments, channel, settings, duration,
+                               allow_fallback=not settings.retry_when_claude_down)
+    except ClaudeUnavailable as e:
+        shutil.rmtree(work, ignore_errors=True)
+        _defer(video, channel, key, cache, str(e))
+        return []
+    words =[w for s in segments for w in s["words"]]
     src_size = video_size(video)
     crops = None
     if settings.layout in ("auto", "split") and moments and len(channel.facecam) == 4:
@@ -168,6 +212,7 @@ def process_chunk(video: Path, channel, settings: Settings) -> list:
 
 def process_file(path: Path, channel, settings: Settings) -> list:
     log.info("[%s] Processing %s", channel.name, path.name)
+    DEFERRED.discard(str(path.resolve()))
     made = []
     try:
         duration = probe_duration(path)
@@ -185,7 +230,9 @@ def process_file(path: Path, channel, settings: Settings) -> list:
         if path.exists():
             path.rename(failed)
         return made
-    if not settings.keep_raw:
+    if str(path.resolve()) in DEFERRED:
+        DEFERRED.discard(str(path.resolve()))  # waiting in RETRY for Claude: keep it
+    elif not settings.keep_raw or path.parent == RETRY:
         path.unlink(missing_ok=True)
     log.info("[%s] Done with %s: %d clips", channel.name, path.name, len(made))
     return made

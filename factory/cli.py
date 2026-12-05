@@ -100,7 +100,7 @@ def cmd_process(args) -> None:
 
 
 def cmd_watch(_args) -> None:
-    from .pipeline import cleanup_ready, process_file
+    from .pipeline import cleanup_ready, next_retry, process_file
     from .catchup import next_job
     from .compile import due as compile_due, make_compilations
     from .recorder import LIVE, watch_channel
@@ -124,6 +124,7 @@ def cmd_watch(_args) -> None:
     log.info("Factory running with %d channels: %s", len(channels), ", ".join(c.name for c in channels))
     last_cleanup = 0.0
     last_catchup = 0.0
+    last_retry = 0.0
     turn = 0
     try:
         while True:
@@ -134,6 +135,13 @@ def cmd_watch(_args) -> None:
             if path is not None and Path(path).exists():
                 name = Path(path).name.split("__")[0].removeprefix("vod-")
                 process_file(Path(path), settings.channel(name), settings)
+            elif jobs.empty() and time.time() - last_retry > 1800 and (waiting := next_retry(settings)):
+                # A chunk saved while Claude was unavailable: try it again (newest first).
+                last_retry = time.time()
+                name = waiting.name.split("__")[0].removeprefix("vod-")
+                process_file(waiting, settings.channel(name), settings)
+                if not waiting.exists():
+                    last_retry = 0.0  # Claude is back: clear the rest straight away
             elif (settings.catchup_hours_per_day > 0 and jobs.empty() and not any(LIVE.values())
                   and time.time() - last_catchup > 1200):
                 # Nobody live: clip the next unclipped part of someone's latest stream.
